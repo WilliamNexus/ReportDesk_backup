@@ -223,6 +223,7 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openHub(Player player) {
+    gui.setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -386,6 +387,7 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openPlayers(Player player, int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -518,6 +520,7 @@ public final class AdminGuiService {
   }
 
   public void openPlayer(Player player, String name) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -631,6 +634,7 @@ public final class AdminGuiService {
   }
 
   public void openPlayerReports(Player player, String name, String scope, int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -775,6 +779,7 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openStats(Player player) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -1008,6 +1013,7 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openWatchlist(Player player, int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.watch")) {
 
@@ -1142,11 +1148,13 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openConfigSections(Player player) {
+    gui.setViewer(player);
 
     openConfigSections(player, 1);
   }
 
   public void openConfigSections(Player player, int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.config")) {
 
@@ -1249,16 +1257,19 @@ public final class AdminGuiService {
   }
 
   public void openConfigKeys(Player player, String section, int requestedPage) {
+    gui.setViewer(player);
 
     openConfigList(player, section, "", false, false, requestedPage);
   }
 
   public void openConfigSearch(Player player, String query, int requestedPage) {
+    gui.setViewer(player);
 
     openConfigList(player, "", query, false, false, requestedPage);
   }
 
   public void openConfigChanged(Player player, int requestedPage) {
+    gui.setViewer(player);
 
     openConfigList(player, "", "", true, false, requestedPage);
   }
@@ -1270,6 +1281,7 @@ public final class AdminGuiService {
       boolean onlyModified,
       boolean onlyRestart,
       int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.config")) {
 
@@ -1490,6 +1502,7 @@ public final class AdminGuiService {
   }
 
   private void openConfigKeyDetail(Player player, ConfigKey key, ConfigOrigin origin) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.config")) {
 
@@ -1797,6 +1810,7 @@ public final class AdminGuiService {
   // ---------------------------------------------------------------------
 
   public void openMisc(Player player) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -1950,6 +1964,7 @@ public final class AdminGuiService {
   }
 
   public void openAudit(Player player, int requestedPage) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -1997,6 +2012,7 @@ public final class AdminGuiService {
   }
 
   private void renderAudit(Player player, com.reportdesk.storage.AuditStorage.AuditPage page) {
+    gui.setViewer(player);
 
     ReportDeskHolder holder =
         ReportDeskHolder.paged(ReportDeskHolder.Type.ADMIN_AUDIT, page.page());
@@ -2089,6 +2105,7 @@ public final class AdminGuiService {
   }
 
   public void openConfirm(Player player, String action) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.admin")) {
 
@@ -2141,6 +2158,7 @@ public final class AdminGuiService {
   }
 
   private void runMaintenance(Player player) {
+    gui.setViewer(player);
 
     send(player, MessageKeys.ADMIN_GUI_MAINTENANCE_STARTED, Map.of());
 
@@ -2187,6 +2205,7 @@ public final class AdminGuiService {
   }
 
   private void runPurge(Player player) {
+    gui.setViewer(player);
 
     int days = plugin.config().reports().retentionDays();
 
@@ -2241,6 +2260,7 @@ public final class AdminGuiService {
   }
 
   private void runExport(Player player) {
+    gui.setViewer(player);
 
     send(player, MessageKeys.ADMIN_EXPORT_STARTED, Map.of());
 
@@ -2294,6 +2314,7 @@ public final class AdminGuiService {
 
   public void handleClick(
       Player player, ReportDeskHolder holder, int slot, boolean rightClick, boolean shiftClick) {
+    gui.setViewer(player);
 
     switch (holder.type()) {
       case ADMIN_HUB -> clickHub(player, slot);
@@ -2329,6 +2350,7 @@ public final class AdminGuiService {
   }
 
   private void clickHub(Player player, int slot) {
+    gui.setViewer(player);
 
     switch (slot) {
       case CLOSE_SLOT -> player.closeInventory();
@@ -2392,6 +2414,7 @@ public final class AdminGuiService {
   }
 
   private void openNextOpen(Player player) {
+    gui.setViewer(player);
 
     Report next =
         plugin
@@ -2425,6 +2448,7 @@ public final class AdminGuiService {
   }
 
   private void clickPlayers(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -2506,6 +2530,7 @@ public final class AdminGuiService {
   }
 
   private void clickPlayer(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     String name = holder.attribute(ATTR_PLAYER);
 
@@ -2685,6 +2710,7 @@ public final class AdminGuiService {
   }
 
   private void clickPlayerReports(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -2744,6 +2770,7 @@ public final class AdminGuiService {
   }
 
   private void clickStats(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     switch (slot) {
       case CLOSE_SLOT -> player.closeInventory();
@@ -2767,6 +2794,7 @@ public final class AdminGuiService {
   }
 
   private void clickWatchlist(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -2903,6 +2931,7 @@ public final class AdminGuiService {
   }
 
   private void clickConfigSections(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     switch (slot) {
       case CLOSE_SLOT -> player.closeInventory();
@@ -2936,6 +2965,7 @@ public final class AdminGuiService {
 
   private void clickConfigKeys(
       Player player, ReportDeskHolder holder, int slot, boolean rightClick, boolean shiftClick) {
+    gui.setViewer(player);
 
     ConfigOrigin origin = ConfigOrigin.of(holder);
 
@@ -3060,6 +3090,7 @@ public final class AdminGuiService {
   }
 
   private void clickConfigKey(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     String path = holder.attribute(ATTR_PATH, "");
 
@@ -3150,6 +3181,7 @@ public final class AdminGuiService {
   }
 
   private void adjustConfig(Player player, ConfigKey key, long delta, ConfigOrigin origin) {
+    gui.setViewer(player);
 
     ConfigGuiSupport.adjustedValue(key, plugin.config(), delta)
         .ifPresentOrElse(
@@ -3166,6 +3198,7 @@ public final class AdminGuiService {
   }
 
   private void promptConfig(Player player, ConfigKey key, ConfigOrigin origin, boolean detail) {
+    gui.setViewer(player);
 
     player.closeInventory();
 
@@ -3188,11 +3221,13 @@ public final class AdminGuiService {
   }
 
   private void promptConfigSearch(Player player) {
+    gui.setViewer(player);
 
     promptConfigSearch(player, false, false);
   }
 
   private void promptConfigSearch(Player player, boolean onlyModified, boolean onlyRestart) {
+    gui.setViewer(player);
 
     player.closeInventory();
 
@@ -3226,6 +3261,7 @@ public final class AdminGuiService {
 
   private void setConfig(
       Player player, ConfigKey key, String raw, ConfigOrigin origin, boolean detail) {
+    gui.setViewer(player);
 
     plugin
         .configEditor()
@@ -3236,6 +3272,7 @@ public final class AdminGuiService {
   }
 
   private void resetConfig(Player player, ConfigKey key, ConfigOrigin origin, boolean detail) {
+    gui.setViewer(player);
 
     plugin
         .configEditor()
@@ -3253,6 +3290,7 @@ public final class AdminGuiService {
       ConfigOrigin origin,
       boolean detail,
       String auditAction) {
+    gui.setViewer(player);
 
     gui.runSync(player,
         () -> {
@@ -3280,6 +3318,7 @@ public final class AdminGuiService {
   }
 
   private void openConfigOrigin(Player player, ConfigOrigin origin) {
+    gui.setViewer(player);
 
     openConfigList(
         player,
@@ -3291,6 +3330,7 @@ public final class AdminGuiService {
   }
 
   private void reloadConfig(Player player) {
+    gui.setViewer(player);
 
     if (!require(player, "reportdesk.reload")) {
 
@@ -3316,6 +3356,7 @@ public final class AdminGuiService {
   }
 
   private void sendConfigResult(Player player, ConfigEditService.Result result, Throwable error) {
+    gui.setViewer(player);
 
     if (error != null || result == null) {
 
@@ -3363,6 +3404,7 @@ public final class AdminGuiService {
   }
 
   private void clickMisc(Player player, int slot) {
+    gui.setViewer(player);
 
     switch (slot) {
       case CLOSE_SLOT -> player.closeInventory();
@@ -3515,6 +3557,7 @@ public final class AdminGuiService {
   }
 
   private void clickAudit(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -3551,6 +3594,7 @@ public final class AdminGuiService {
   }
 
   private void clickConfirm(Player player, ReportDeskHolder holder, int slot) {
+    gui.setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -3743,11 +3787,13 @@ public final class AdminGuiService {
   }
 
   private void click(Player player) {
+    gui.setViewer(player);
 
     gui.play(player, plugin.config().gui().soundClick());
   }
 
   private boolean require(Player player, String permission) {
+    gui.setViewer(player);
 
     if (player.hasPermission(permission)) {
 
@@ -3761,10 +3807,11 @@ public final class AdminGuiService {
 
   private com.reportdesk.i18n.Messages messages() {
 
-    return plugin.messages();
+    return gui.currentMessages();
   }
 
   private void send(Player player, String key, Map<String, String> placeholders) {
+    gui.setViewer(player);
 
     if (player != null && player.isOnline()) {
 

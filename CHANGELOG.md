@@ -11,6 +11,32 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：按玩家客户端语言的界面渲染未覆盖 GUI 与管理命令（2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了按玩家客户端语言自动切换显示语言只作用于 `/report` 聊天提示的问题。此前 `PlayerLanguageResolver` 能正确识别并缓存玩家语言，但 GUI 面板（举报菜单、管理面板、历史记录等）、`/reports` 管理命令与部分视图服务仍固定使用服务器默认语言渲染，导致玩家把客户端切换为英文等受支持语言后，打开任何菜单看到的仍是默认中文。本次改动把 GUI 与 admin GUI 的渲染统一接到「当前查看者」语言上下文，管理命令与视图输出改为按命令发送者解析消息，并让面向玩家的消息走 `messagesFor(player)`；新增源码守卫测试，防止渲染层重新写死默认语言。
+
+ReportDesk 1.3.0 (unreleased) fixes per-player client language rendering, which previously applied only to `/report` chat messages. `PlayerLanguageResolver` detected and cached player locales correctly, but GUI panels (report menus, admin panels, history views), `/reports` management commands and several view-service outputs still rendered with the server default language, so players who switched their client to a supported language such as English kept seeing the default Chinese text in every menu. This change routes GUI and admin GUI rendering through a viewer-bound language context, resolves management command and view output through the sender, and uses `messagesFor(player)` for player-facing messages. Source guards prevent the rendering layers from hard-coding the default language again.
+
+**修复**
+- `GuiService` 新增 `activeViewer` 与 `currentMessages()`，所有面板渲染（132 处）改为按当前查看者解析语言；`handleClick` 与各面板入口在渲染前绑定查看者，异步回主线程的 `runSync(player, ...)` 同样绑定。
+- `AdminGuiService` 的消息入口改为复用 `GuiService.currentMessages()`，管理面板跟随查看者语言。
+- `ReportsCommand` 的 61 处输出改为 `messagesFor(sender)`，管理命令按发送者客户端语言渲染。
+- `ReportViewService` 的筛选标签、证据摘要、举报行与 SLA 文本改为接收已解析的 `Messages`，由调用方传入查看者语言。
+- `PendingNoticeService` 与 `ReportCommand` 剩余的玩家提示改为 `messagesFor(player)` / `messagesFor(sender)`。
+
+**优化**
+- 语言解析仍复用进服时的缓存，渲染路径只做一次内存查找，不新增文件 IO 或高频事件监听。
+
+**测试**
+- 新增 `PerPlayerLanguageRenderingTest` 源码守卫（5 项）：GUI 不再写死默认语言、关键入口绑定查看者、admin GUI 共用语言上下文、管理命令按发送者解析、视图辅助方法接收已解析消息。
+- `./gradlew test build` 全绿。
+
+**配置**
+- 本次改动未新增或修改配置项；`language-detection.per-player-enabled` 与 `detect-java` 继续控制检测行为。
+
+**安全**
+- 本次改动未涉及权限、输入校验或存储逻辑；消息占位符仍通过 `Placeholder.unparsed` 插入。
+
 ### 新增：bStats 匿名遥测（新增，2026-12-12）
 
 ReportDesk 1.3.0（未发布）新增可选的 bStats 匿名遥测能力。插件内置 bStats Metrics 3.2.1，并按 bStats 的规范把整个 `org.bstats` 包重定位到 `com.reportdesk.libs.bstats` 后打入 shadow jar，既避免与其它同样内置 bStats 的插件发生类冲突，也通过 bStats 对"未重定位副本"的启动校验。遥测默认开启，但只有在 `config.yml` 的 `metrics.service-id` 填入真实插件 ID 后才会创建客户端并开始上报；ID 为 0 时保持完全静默，不产生任何网络请求。上报内容仅限服务端核心与版本、在线人数、插件版本、Java 与操作系统版本等匿名汇总数据，不包含玩家名、IP 或举报内容。除 bStats 自带的基础数据外，本插件额外注册了服务端核心、默认语言、存储后端、证据采集层、网页控制台、按玩家语言、举报总数、未处理举报数、举报分类数共 9 个自定义图表，所有图表回调只读取内存中的线程安全状态，不触碰磁盘。开关与插件 ID 均可通过 `config.yml` 或游戏内配置编辑器修改，`/reports reload` 后即时生效；关闭时入口只做一次开关判断，不创建客户端。

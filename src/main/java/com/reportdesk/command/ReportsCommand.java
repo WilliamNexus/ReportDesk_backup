@@ -109,7 +109,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!sender.hasPermission("reportdesk.admin")) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_NO_PERMISSION, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_NO_PERMISSION, Map.of()));
 
       return true;
     }
@@ -214,21 +214,21 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!(sender instanceof Player player)) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
 
     if (!plugin.config().gui().enabled()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.REPORT_GUI_DISABLED, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.REPORT_GUI_DISABLED, Map.of()));
 
       return;
     }
 
     if (!plugin.config().gui().admin().enabled()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_GUI_DISABLED, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_GUI_DISABLED, Map.of()));
 
       return;
     }
@@ -246,7 +246,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.repository().isReady()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
 
       return;
     }
@@ -283,7 +283,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
         if (player == null) {
 
-          sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+          sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
           return;
         }
@@ -395,7 +395,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.repository().isReady()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
 
       return;
     }
@@ -477,7 +477,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -498,7 +498,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -627,7 +627,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (verdict == null || verdict == Verdict.AUTO_CLOSED) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_INVALID_VERDICT, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_INVALID_VERDICT, Map.of()));
 
       return;
     }
@@ -636,7 +636,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -657,7 +657,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -678,7 +678,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (player == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -687,7 +687,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (target == null) {
 
-      player.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_TARGET_NOT_ONLINE, Map.of()));
+      player.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_TARGET_NOT_ONLINE, Map.of()));
 
       return;
     }
@@ -758,7 +758,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.config().evidence().enabled()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_EVIDENCE_DISABLED, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EVIDENCE_DISABLED, Map.of()));
 
       return;
     }
@@ -776,7 +776,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     plugin.audit("VIEW_EVIDENCE", actor(sender), report, "");
 
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.GUI_EVIDENCE_LOADING, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GUI_EVIDENCE_LOADING, Map.of()));
 
     plugin
         .evidence()
@@ -841,7 +841,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -869,7 +869,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -881,7 +881,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.repository().isReady()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
 
       return;
     }
@@ -929,7 +929,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.repository().isReady()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
 
       return;
     }
@@ -977,7 +977,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (!plugin.repository().isReady()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_LOADING, Map.of()));
 
       return;
     }
@@ -1025,7 +1025,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     SlaReport report = SlaStats.compute(window, now);
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.prefixed(
@@ -1154,7 +1154,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
   private void smartReview(CommandSender sender, String[] args) {
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     if (!plugin.config().smartPriority().enabled()) {
 
@@ -1314,7 +1314,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (verdict == null || verdict == Verdict.AUTO_CLOSED) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_INVALID_VERDICT, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_INVALID_VERDICT, Map.of()));
 
       return;
     }
@@ -1340,7 +1340,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (ids.isEmpty()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_BULK_EMPTY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_BULK_EMPTY, Map.of()));
 
       return;
     }
@@ -1353,7 +1353,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     if (result.success() && result.placeholders().containsKey("capped")) {
 
       sender.sendMessage(
-          plugin.messages().prefixed(MessageKeys.ADMIN_BULK_CAPPED, result.placeholders()));
+          plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_BULK_CAPPED, result.placeholders()));
     }
   }
 
@@ -1413,7 +1413,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     final List<Report> toExport = reports;
 
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
 
     plugin
         .storage()
@@ -1427,7 +1427,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                         plugin.getLogger().warning("Bulk export failed: " + throwable.getMessage());
 
                         sender.sendMessage(
-                            plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
+                            plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
 
                         return;
                       }
@@ -1495,7 +1495,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -1543,7 +1543,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       placeholders.put("reason", "invalid_player_name");
     }
 
-    sender.sendMessage(plugin.messages().prefixed(key, placeholders));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(key, placeholders));
 
     if (result == com.reportdesk.service.WatchlistService.ToggleResult.ADDED
         || result == com.reportdesk.service.WatchlistService.ToggleResult.REMOVED) {
@@ -1576,7 +1576,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -1619,7 +1619,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       placeholders.put("reason", "invalid_player_name");
     }
 
-    sender.sendMessage(plugin.messages().prefixed(key, placeholders));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(key, placeholders));
 
     if (result == com.reportdesk.service.WatchlistService.ToggleResult.REMOVED) {
 
@@ -1638,7 +1638,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -1675,7 +1675,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (page.items().isEmpty()) {
 
-      sender.sendMessage(plugin.messages().component(MessageKeys.ADMIN_WATCHING_EMPTY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).component(MessageKeys.ADMIN_WATCHING_EMPTY, Map.of()));
 
       return;
     }
@@ -1689,7 +1689,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                   MessageKeys.ADMIN_WATCHING_LINE,
                   Map.of(
                       "target", entry.targetName(),
-                      "created", TimeText.absolute(entry.createdAt(), plugin.messages()))));
+                      "created", TimeText.absolute(entry.createdAt(), plugin.messagesFor(sender)))));
     }
 
     if (page.totalPages() > 1) {
@@ -1718,7 +1718,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (staff == null) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return;
     }
@@ -1778,7 +1778,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                         plugin.getLogger().warning("Purge failed: " + throwable.getMessage());
 
                         sender.sendMessage(
-                            plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
+                            plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
 
                         return;
                       }
@@ -1786,7 +1786,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                       if (result == null || !result.changed()) {
 
                         sender.sendMessage(
-                            plugin.messages().prefixed(MessageKeys.ADMIN_PURGE_NONE, Map.of()));
+                            plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_PURGE_NONE, Map.of()));
 
                         return;
                       }
@@ -1810,7 +1810,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       return;
     }
 
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
 
     plugin
         .storage()
@@ -1824,7 +1824,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                         plugin.getLogger().warning("Export failed: " + throwable.getMessage());
 
                         sender.sendMessage(
-                            plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
+                            plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
 
                         return;
                       }
@@ -1958,7 +1958,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     // Permission + admin-cooldown were already enforced by the outer audit() dispatcher;
     // a second allowAction here would always trip the cooldown and reject the export.
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_STARTED, Map.of()));
 
     plugin
         .auditStorage()
@@ -1974,7 +1974,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                             .warning("Audit export failed: " + throwable.getMessage());
 
                         sender.sendMessage(
-                            plugin.messages().prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
+                            plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_EXPORT_FAILED, Map.of()));
 
                         return;
                       }
@@ -2010,7 +2010,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
       plugin.reloadAll();
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_RELOADED, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_RELOADED, Map.of()));
 
       plugin.audit("RELOAD", actor(sender), 0L, "");
 
@@ -2018,7 +2018,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
       plugin.getLogger().warning("Reload failed: " + exception.getMessage());
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_RELOAD_FAILED, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_RELOAD_FAILED, Map.of()));
     }
   }
 
@@ -2171,7 +2171,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (page.items().isEmpty()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_LIST_EMPTY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_LIST_EMPTY, Map.of()));
 
       return;
     }
@@ -2215,7 +2215,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     if (found.isEmpty()) {
 
       sender.sendMessage(
-          plugin.messages().prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", args[2])));
+          plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", args[2])));
 
       return;
     }
@@ -2241,7 +2241,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (key.restartRequired()) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_RESTART, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_RESTART, Map.of()));
     }
   }
 
@@ -2259,7 +2259,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     if (found.isEmpty()) {
 
       sender.sendMessage(
-          plugin.messages().prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", args[2])));
+          plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", args[2])));
 
       return;
     }
@@ -2294,7 +2294,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
                                 + (error == null ? "no result" : error.getMessage()));
 
                     sender.sendMessage(
-                        plugin.messages().prefixed(MessageKeys.GENERAL_UNKNOWN_ERROR, Map.of()));
+                        plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_UNKNOWN_ERROR, Map.of()));
 
                     return;
                   }
@@ -2330,22 +2330,22 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
         if (result.restartRequired()) {
 
-          sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_RESTART, Map.of()));
+          sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_RESTART, Map.of()));
         }
       }
 
       case DISABLED ->
-          sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_DISABLED, Map.of()));
+          sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_DISABLED, Map.of()));
 
       case LOADING ->
-          sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_LOADING, Map.of()));
+          sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_LOADING, Map.of()));
 
       case BUSY ->
-          sender.sendMessage(plugin.messages().prefixed(MessageKeys.CONFIG_BUSY, Map.of()));
+          sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_BUSY, Map.of()));
 
       case UNKNOWN ->
           sender.sendMessage(
-              plugin.messages().prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", result.key())));
+              plugin.messagesFor(sender).prefixed(MessageKeys.CONFIG_UNKNOWN, Map.of("key", result.key())));
 
       case INVALID, REJECTED ->
           sender.sendMessage(
@@ -2378,7 +2378,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
   private void sendHelp(CommandSender sender) {
 
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.ADMIN_HELP_HEADER, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.ADMIN_HELP_HEADER, Map.of()));
 
     for (String key :
         List.of(
@@ -2413,7 +2413,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
             MessageKeys.ADMIN_HELP_CONFIG,
             MessageKeys.ADMIN_HELP_MENU)) {
 
-      sender.sendMessage(plugin.messages().component(key, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).component(key, Map.of()));
     }
   }
 
@@ -2430,7 +2430,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (id == null || id <= 0) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_INVALID_ID, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_INVALID_ID, Map.of()));
 
       return null;
     }
@@ -2452,7 +2452,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
   private void sendResult(CommandSender sender, ReportService.OpResult result) {
 
-    sender.sendMessage(plugin.messages().prefixed(result.messageKey(), result.placeholders()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(result.messageKey(), result.placeholders()));
   }
 
   private boolean require(CommandSender sender, String permission) {
@@ -2462,7 +2462,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       return true;
     }
 
-    sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_NO_PERMISSION, Map.of()));
+    sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_NO_PERMISSION, Map.of()));
 
     return false;
   }
@@ -2490,7 +2490,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
 
     if (last != null && now - last < cooldown) {
 
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_ACTION_COOLDOWN, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_ACTION_COOLDOWN, Map.of()));
 
       return false;
     }
@@ -2525,7 +2525,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
   private void usage(CommandSender sender, String usage) {
 
     sender.sendMessage(
-        plugin.messages().prefixed(MessageKeys.GENERAL_USAGE, Map.of("usage", usage)));
+        plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_USAGE, Map.of("usage", usage)));
   }
 
   private static String join(String[] args, int start) {

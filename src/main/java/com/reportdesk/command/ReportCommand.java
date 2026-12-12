@@ -68,7 +68,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
     if (!(sender instanceof Player player)) {
 
       // Not a player (console/other), so there is no player language to serve; use the default.
-      sender.sendMessage(plugin.messages().prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
+      sender.sendMessage(plugin.messagesFor(sender).prefixed(MessageKeys.GENERAL_PLAYER_ONLY, Map.of()));
 
       return true;
     }

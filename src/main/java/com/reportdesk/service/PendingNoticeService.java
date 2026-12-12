@@ -224,7 +224,7 @@ public final class PendingNoticeService {
 
     for (PendingNotice notice : deliver) {
 
-      player.sendMessage(plugin.messages().prefixed(notice.messageKey(), notice.placeholders()));
+      player.sendMessage(plugin.messagesFor(player).prefixed(notice.messageKey(), notice.placeholders()));
     }
   }
 

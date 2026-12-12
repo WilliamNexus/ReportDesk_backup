@@ -329,6 +329,25 @@ public final class GuiService {
 
   private ItemStack frameCornerStack;
 
+  /**
+   * The player whose client language is rendering the current panel interaction. Every GUI entry
+   * point resets this from its {@code Player} argument before rendering, and all panel work runs
+   * on the main thread, so one shared field cannot mix two players' languages within a render.
+   */
+  private Player activeViewer;
+
+  /** Messages in the active viewer's language, falling back to the server default. */
+  Messages currentMessages() {
+
+    return activeViewer != null ? plugin.messagesFor(activeViewer) : plugin.messages();
+  }
+
+  /** Binds the language used by {@link #currentMessages()} for the current interaction. */
+  void setViewer(Player player) {
+
+    this.activeViewer = player;
+  }
+
   public GuiService(ReportDeskPlugin plugin) {
 
     this.plugin = plugin;
@@ -368,6 +387,7 @@ public final class GuiService {
   // ---------------------------------------------------------------------
 
   public void beginReport(Player player) {
+    setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -386,6 +406,7 @@ public final class GuiService {
   }
 
   public void beginReport(Player player, String target) {
+    setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -410,6 +431,7 @@ public final class GuiService {
   }
 
   private FlowState flow(Player player) {
+    setViewer(player);
 
     return flows.computeIfAbsent(
         player.getUniqueId(),
@@ -423,6 +445,7 @@ public final class GuiService {
   }
 
   public void openPlayerSelect(Player player, int requestedPage) {
+    setViewer(player);
 
     FlowState flow = flow(player);
 
@@ -495,7 +518,7 @@ public final class GuiService {
 
       inventory.setItem(
           EMPTY_SLOT,
-          item(Material.PAPER, plugin.messages().component(MessageKeys.GUI_EMPTY), List.of()));
+          item(Material.PAPER, currentMessages().component(MessageKeys.GUI_EMPTY), List.of()));
     }
 
     inventory.setItem(
@@ -524,6 +547,7 @@ public final class GuiService {
   }
 
   public void openCategorySelect(Player player) {
+    setViewer(player);
 
     FlowState flow = flow(player);
 
@@ -564,11 +588,11 @@ public final class GuiService {
       List<String> lore = new ArrayList<>();
 
       List<String> descriptionLines =
-          plugin.messages().categoryDescription(category.id());
+          currentMessages().categoryDescription(category.id());
 
       for (String line : descriptionLines.isEmpty() ? category.description() : descriptionLines) {
 
-        lore.add(plugin.messages().render(line, Map.of()));
+        lore.add(currentMessages().render(line, Map.of()));
       }
 
       inventory.setItem(
@@ -600,6 +624,7 @@ public final class GuiService {
    * <p>in-memory buffer only; no IO happens here.
    */
   private void beginChatSelect(Player player) {
+    setViewer(player);
 
     FlowState flow = flow(player);
 
@@ -635,6 +660,7 @@ public final class GuiService {
   }
 
   private void renderChatSelect(Player player, int requestedPage) {
+    setViewer(player);
 
     FlowState flow = flow(player);
 
@@ -681,7 +707,7 @@ public final class GuiService {
       Map<String, String> placeholders =
           Map.of(
               "player", sample.playerName(),
-              "time", TimeText.absolute(sample.createdAt(), plugin.messages()),
+              "time", TimeText.absolute(sample.createdAt(), currentMessages()),
               "message", sample.message(),
               "state",
                   plugin
@@ -695,8 +721,8 @@ public final class GuiService {
           slot,
           item(
               selected ? Material.WRITTEN_BOOK : Material.PAPER,
-              plugin.messages().component(MessageKeys.REPORT_CHAT_ITEM_NAME, placeholders),
-              plugin.messages().components(MessageKeys.REPORT_CHAT_ITEM_LORE, placeholders)));
+              currentMessages().component(MessageKeys.REPORT_CHAT_ITEM_NAME, placeholders),
+              currentMessages().components(MessageKeys.REPORT_CHAT_ITEM_LORE, placeholders)));
 
       position++;
     }
@@ -707,7 +733,7 @@ public final class GuiService {
           EMPTY_SLOT,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.REPORT_CHAT_EMPTY, Map.of()),
+              currentMessages().component(MessageKeys.REPORT_CHAT_EMPTY, Map.of()),
               List.of()));
     }
 
@@ -750,6 +776,7 @@ public final class GuiService {
   }
 
   private void clickChatSelect(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -875,6 +902,7 @@ public final class GuiService {
   }
 
   public void openConfirm(Player player) {
+    setViewer(player);
 
     FlowState flow = flows.get(player.getUniqueId());
 
@@ -897,16 +925,16 @@ public final class GuiService {
 
     List<String> targetLore =
         new ArrayList<>(
-            plugin.messages().components(
+            currentMessages().components(
                 MessageKeys.REPORT_CONFIRM_TARGET, Map.of("target", flow.target)));
 
-    targetLore.add(plugin.messages().component(targetOnline ? MessageKeys.ADMIN_GUI_ONLINE : MessageKeys.ADMIN_GUI_OFFLINE));
+    targetLore.add(currentMessages().component(targetOnline ? MessageKeys.ADMIN_GUI_ONLINE : MessageKeys.ADMIN_GUI_OFFLINE));
 
     inventory.setItem(
         20,
         item(
             Material.PLAYER_HEAD,
-            plugin.messages().component(MessageKeys.REPORT_PLAYER_ITEM_NAME, Map.of("player", flow.target)),
+            currentMessages().component(MessageKeys.REPORT_PLAYER_ITEM_NAME, Map.of("player", flow.target)),
             targetLore));
 
     ReportCategory category =
@@ -940,7 +968,7 @@ public final class GuiService {
 
     if (flow.detail.isBlank()) {
 
-      detailLore.add(plugin.messages().component(MessageKeys.REPORT_CONFIRM_DETAIL_EMPTY));
+      detailLore.add(currentMessages().component(MessageKeys.REPORT_CONFIRM_DETAIL_EMPTY));
 
     } else {
 
@@ -972,7 +1000,7 @@ public final class GuiService {
                   .component(
                       MessageKeys.REPORT_CONFIRM_CHAT_LINE,
                       Map.of(
-                          "time", TimeText.absolute(selection.createdAt(), plugin.messages()),
+                          "time", TimeText.absolute(selection.createdAt(), currentMessages()),
                           "player", selection.playerName(),
                           "message", selection.message())));
         }
@@ -1002,7 +1030,7 @@ public final class GuiService {
         accentItem(
             Material.LIME_CONCRETE,
             component(MessageKeys.REPORT_CONFIRM_SUBMIT),
-            List.of(plugin.messages().component(MessageKeys.GENERAL_CONFIRM)),
+            List.of(currentMessages().component(MessageKeys.GENERAL_CONFIRM)),
             Accent.PRIMARY));
 
     inventory.setItem(
@@ -1010,7 +1038,7 @@ public final class GuiService {
         item(
             Material.WRITABLE_BOOK,
             component(MessageKeys.REPORT_CONFIRM_EDIT),
-            List.of(plugin.messages().component(MessageKeys.REPORT_DETAIL_PROMPT))));
+            List.of(currentMessages().component(MessageKeys.REPORT_DETAIL_PROMPT))));
 
     inventory.setItem(
         48,
@@ -1031,7 +1059,7 @@ public final class GuiService {
         item(
             Material.RED_CONCRETE,
             component(MessageKeys.REPORT_CONFIRM_CANCEL),
-            List.of(plugin.messages().component(MessageKeys.GENERAL_CANCEL))));
+            List.of(currentMessages().component(MessageKeys.GENERAL_CANCEL))));
 
     inventory.setItem(
         53,
@@ -1054,6 +1082,7 @@ public final class GuiService {
   // ---------------------------------------------------------------------
 
   public void openAdminList(Player player, ReportFilter filter, int requestedPage) {
+    setViewer(player);
 
     AdminState state =
         adminStates.computeIfAbsent(player.getUniqueId(), ignored -> new AdminState());
@@ -1066,6 +1095,7 @@ public final class GuiService {
   }
 
   public void openAdminList(Player player) {
+    setViewer(player);
 
     AdminState state =
         adminStates.computeIfAbsent(player.getUniqueId(), ignored -> new AdminState());
@@ -1074,6 +1104,7 @@ public final class GuiService {
   }
 
   private void renderAdminList(Player player, AdminState state) {
+    setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -1098,7 +1129,7 @@ public final class GuiService {
 
     ReportStats stats = ReportStats.computeCounts(snapshot);
 
-    String filterLabel = plugin.view().filterLabel(state.filter);
+    String filterLabel = plugin.view().filterLabel(state.filter, currentMessages());
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -1126,7 +1157,7 @@ public final class GuiService {
         inventory,
         Material.BELL,
         MessageKeys.ADMIN_GUI_QUEUE_HEADER_NAME,
-        plugin.messages().components(MessageKeys.ADMIN_GUI_QUEUE_HEADER_LORE, placeholders));
+        currentMessages().components(MessageKeys.ADMIN_GUI_QUEUE_HEADER_LORE, placeholders));
 
     Map<String, String> filterPlaceholders = Map.of("status", filterLabel);
 
@@ -1134,8 +1165,8 @@ public final class GuiService {
         TOOLBAR_FILTER_SLOT,
         item(
             Material.HOPPER,
-            plugin.messages().component(MessageKeys.GUI_FILTER_NAME, filterPlaceholders),
-            plugin.messages().components(MessageKeys.GUI_FILTER_LORE, filterPlaceholders)));
+            currentMessages().component(MessageKeys.GUI_FILTER_NAME, filterPlaceholders),
+            currentMessages().components(MessageKeys.GUI_FILTER_LORE, filterPlaceholders)));
 
     String overdueState =
         plugin
@@ -1160,7 +1191,7 @@ public final class GuiService {
         TOOLBAR_STATS_SLOT,
         item(
             Material.BOOK,
-            plugin.messages().component(MessageKeys.GUI_STATS_NAME),
+            currentMessages().component(MessageKeys.GUI_STATS_NAME),
             plugin
                 .messages()
                 .components(
@@ -1176,8 +1207,8 @@ public final class GuiService {
         TOOLBAR_SEARCH_SLOT,
         item(
             Material.COMPASS,
-            plugin.messages().component(MessageKeys.GUI_SEARCH_NAME),
-            plugin.messages().components(MessageKeys.GUI_SEARCH_LORE)));
+            currentMessages().component(MessageKeys.GUI_SEARCH_NAME),
+            currentMessages().components(MessageKeys.GUI_SEARCH_LORE)));
 
     // The "next pending" shortcut is only actionable while at least one report is open; with an
     // empty queue it is rendered as a greyed card with the localized reason instead of a live
@@ -1187,8 +1218,8 @@ public final class GuiService {
         hasNextPending(plugin.repository().openCount())
             ? item(
                 Material.SPECTRAL_ARROW,
-                plugin.messages().component(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME),
-                plugin.messages().components(MessageKeys.ADMIN_GUI_QUICK_NEXT_LORE))
+                currentMessages().component(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME),
+                currentMessages().components(MessageKeys.ADMIN_GUI_QUICK_NEXT_LORE))
             : mutedItem(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME, MessageKeys.ADMIN_GUI_NO_OPEN));
 
     int index = 0;
@@ -1212,8 +1243,8 @@ public final class GuiService {
       // status color, the gray id/target structure follows, and open reports
       // that passed their SLA gain a red overdue flag.
       String name =
-          plugin.messages().component(NotificationService.priorityKey(report.priority()))
-              + plugin.messages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_NAME, itemPlaceholders);
+          currentMessages().component(NotificationService.priorityKey(report.priority()))
+              + currentMessages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_NAME, itemPlaceholders);
 
       boolean overdue =
           report.status() == ReportStatus.OPEN && report.isOverdue(now);
@@ -1221,12 +1252,12 @@ public final class GuiService {
       if (overdue) {
 
         name =
-            name + plugin.messages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_OVERDUE, Map.of());
+            name + currentMessages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_OVERDUE, Map.of());
       }
 
       List<String> lore =
           new ArrayList<>(
-              plugin.messages().components(MessageKeys.GUI_LIST_ITEM_LORE, itemPlaceholders));
+              currentMessages().components(MessageKeys.GUI_LIST_ITEM_LORE, itemPlaceholders));
 
       if (report.smartScore() > 0) {
 
@@ -1236,13 +1267,13 @@ public final class GuiService {
                 .component(
                     MessageKeys.ADMIN_GUI_STATS_LINE,
                     Map.of(
-                        "key", plugin.messages().plain(MessageKeys.GENERAL_SMART_SCORE),
+                        "key", currentMessages().plain(MessageKeys.GENERAL_SMART_SCORE),
                         "value", String.valueOf(report.smartScore()))));
       }
 
       if (report.status() == ReportStatus.OPEN) {
 
-        lore.add(plugin.messages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_QUICK_CLAIM, Map.of()));
+        lore.add(currentMessages().component(MessageKeys.ADMIN_GUI_QUEUE_ITEM_QUICK_CLAIM, Map.of()));
       }
 
       // Overdue and urgent entries get a subtle glow so they stand out in a crowded queue
@@ -1261,7 +1292,7 @@ public final class GuiService {
 
       inventory.setItem(
           EMPTY_SLOT,
-          item(Material.PAPER, plugin.messages().component(MessageKeys.GUI_EMPTY), List.of()));
+          item(Material.PAPER, currentMessages().component(MessageKeys.GUI_EMPTY), List.of()));
     }
 
     backButton(inventory);
@@ -1305,6 +1336,7 @@ public final class GuiService {
    * <p>applies it to the list.
    */
   public void openFilter(Player player, ReportFilter filter, int page) {
+    setViewer(player);
 
     AdminState state =
         adminStates.computeIfAbsent(player.getUniqueId(), ignored -> new AdminState());
@@ -1317,6 +1349,7 @@ public final class GuiService {
   }
 
   private void renderFilter(Player player, AdminState state) {
+    setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -1341,7 +1374,7 @@ public final class GuiService {
 
     placeholders.put("overdue", String.valueOf(overdueCount(snapshot)));
 
-    placeholders.put("filter", plugin.view().filterLabel(state.filter));
+    placeholders.put("filter", plugin.view().filterLabel(state.filter, currentMessages()));
 
     Inventory inventory = create(holder, MessageKeys.GUI_FILTER_MENU_TITLE, placeholders);
 
@@ -1349,7 +1382,7 @@ public final class GuiService {
         inventory,
         Material.HOPPER,
         MessageKeys.ADMIN_GUI_FILTER_HEADER_NAME,
-        plugin.messages().components(MessageKeys.ADMIN_GUI_FILTER_HEADER_LORE, placeholders));
+        currentMessages().components(MessageKeys.ADMIN_GUI_FILTER_HEADER_LORE, placeholders));
 
     for (int index = 0; index < FILTER_STATUSES.length; index++) {
 
@@ -1381,7 +1414,7 @@ public final class GuiService {
 
     String category =
         state.filter.category().isBlank()
-            ? plugin.messages().plain(MessageKeys.GUI_FILTER_ALL_CATEGORIES)
+            ? currentMessages().plain(MessageKeys.GUI_FILTER_ALL_CATEGORIES)
             : plugin.categoryDisplay(state.filter.category());
 
     inventory.setItem(
@@ -1395,37 +1428,37 @@ public final class GuiService {
 
     String mine =
         state.filter.claimedBy() == null
-            ? plugin.messages().plain(MessageKeys.GENERAL_DISABLED)
-            : plugin.messages().plain(MessageKeys.GENERAL_ENABLED);
+            ? currentMessages().plain(MessageKeys.GENERAL_DISABLED)
+            : currentMessages().plain(MessageKeys.GENERAL_ENABLED);
 
     inventory.setItem(
         FILTER_MINE_SLOT,
         item(
             Material.PLAYER_HEAD,
-            plugin.messages().component(MessageKeys.GUI_FILTER_MINE_NAME, Map.of("state", mine)),
+            currentMessages().component(MessageKeys.GUI_FILTER_MINE_NAME, Map.of("state", mine)),
             components(MessageKeys.GUI_FILTER_MINE_LORE)));
 
     String sort =
         switch (state.filter.sort()) {
-          case OLDEST -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_OLDEST);
+          case OLDEST -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_OLDEST);
 
-          case PRIORITY -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_PRIORITY);
+          case PRIORITY -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_PRIORITY);
 
-          case SMART -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_SMART);
+          case SMART -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_SMART);
 
-          default -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_NEWEST);
+          default -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_NEWEST);
         };
 
     inventory.setItem(
         FILTER_SORT_SLOT,
         item(
             Material.CLOCK,
-            plugin.messages().component(MessageKeys.GUI_FILTER_SORT_NAME, Map.of("sort", sort)),
+            currentMessages().component(MessageKeys.GUI_FILTER_SORT_NAME, Map.of("sort", sort)),
             components(MessageKeys.GUI_FILTER_SORT_LORE)));
 
     String priority =
         state.filter.priorities().isEmpty()
-            ? plugin.messages().plain(MessageKeys.GUI_FILTER_ALL_PRIORITIES)
+            ? currentMessages().plain(MessageKeys.GUI_FILTER_ALL_PRIORITIES)
             : plugin
                 .messages()
                 .plain(
@@ -1444,7 +1477,7 @@ public final class GuiService {
         FILTER_OVERDUE_SLOT,
         item(
             Material.CLOCK,
-            plugin.messages().component(MessageKeys.GUI_FILTER_OVERDUE_NAME),
+            currentMessages().component(MessageKeys.GUI_FILTER_OVERDUE_NAME),
             components(
                 MessageKeys.GUI_FILTER_OVERDUE_LORE,
                 Map.of(
@@ -1473,6 +1506,7 @@ public final class GuiService {
   }
 
   public void openDetail(Player player, long reportId) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -1487,6 +1521,7 @@ public final class GuiService {
   }
 
   public void openDetail(Player player, Report report) {
+    setViewer(player);
 
     if (report == null) {
 
@@ -1535,7 +1570,7 @@ public final class GuiService {
             .component(
                 MessageKeys.ADMIN_GUI_STATS_LINE,
                 Map.of(
-                    "key", plugin.messages().plain(MessageKeys.GENERAL_PRIORITY),
+                    "key", currentMessages().plain(MessageKeys.GENERAL_PRIORITY),
                     "value",
                         plugin
                             .messages()
@@ -1547,7 +1582,7 @@ public final class GuiService {
             .component(
                 MessageKeys.ADMIN_GUI_STATS_LINE,
                 Map.of(
-                    "key", plugin.messages().plain(MessageKeys.GENERAL_SLA),
+                    "key", currentMessages().plain(MessageKeys.GENERAL_SLA),
                     "value", placeholders.get("sla"))));
 
     if (report.smartScore() > 0) {
@@ -1558,7 +1593,7 @@ public final class GuiService {
               .component(
                   MessageKeys.ADMIN_GUI_STATS_LINE,
                   Map.of(
-                      "key", plugin.messages().plain(MessageKeys.GENERAL_SMART_SCORE),
+                      "key", currentMessages().plain(MessageKeys.GENERAL_SMART_SCORE),
                       "value", String.valueOf(report.smartScore()))));
     }
 
@@ -1566,15 +1601,15 @@ public final class GuiService {
         DETAIL_PRIORITY_SLOT,
         item(
             priorityMaterial,
-            plugin.messages().component(NotificationService.priorityKey(report.priority())),
+            currentMessages().component(NotificationService.priorityKey(report.priority())),
             priorityLore));
 
     inventory.setItem(
         DETAIL_STATUS_SLOT,
         item(
             statusMaterial(report.status()),
-            plugin.messages().component(MessageKeys.GUI_DETAIL_INFO_NAME, placeholders),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_INFO_LORE, placeholders)));
+            currentMessages().component(MessageKeys.GUI_DETAIL_INFO_NAME, placeholders),
+            currentMessages().components(MessageKeys.GUI_DETAIL_INFO_LORE, placeholders)));
 
     List<String> targetLore = new ArrayList<>();
 
@@ -1584,7 +1619,7 @@ public final class GuiService {
             .component(
                 MessageKeys.ADMIN_GUI_STATS_LINE,
                 Map.of(
-                    "key", plugin.messages().plain(MessageKeys.GENERAL_TARGET),
+                    "key", currentMessages().plain(MessageKeys.GENERAL_TARGET),
                     "value", report.targetName())));
 
     targetLore.add(
@@ -1599,7 +1634,7 @@ public final class GuiService {
             .component(
                 MessageKeys.ADMIN_GUI_STATS_LINE,
                 Map.of(
-                    "key", plugin.messages().plain(MessageKeys.GENERAL_TARGET_HISTORY),
+                    "key", currentMessages().plain(MessageKeys.GENERAL_TARGET_HISTORY),
                     "value",
                         plugin
                             .messages()
@@ -1623,7 +1658,7 @@ public final class GuiService {
         DETAIL_REPORT_SLOT,
         item(
             Material.WRITABLE_BOOK,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_DETAIL_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_DETAIL_NAME),
             plugin
                 .messages()
                 .components(
@@ -1631,14 +1666,14 @@ public final class GuiService {
                     Map.of(
                         "detail",
                         report.detail().isBlank()
-                            ? plugin.messages().plain(MessageKeys.GENERAL_NONE)
+                            ? currentMessages().plain(MessageKeys.GENERAL_NONE)
                             : report.detail()))));
 
     inventory.setItem(
         DETAIL_EVIDENCE_SLOT,
         item(
             Material.SPYGLASS,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_EVIDENCE_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_EVIDENCE_NAME),
             plugin
                 .messages()
                 .components(
@@ -1656,7 +1691,7 @@ public final class GuiService {
         DETAIL_NOTES_SLOT,
         item(
             Material.PAPER,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_NOTES_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_NOTES_NAME),
             plugin
                 .messages()
                 .components(
@@ -1667,7 +1702,7 @@ public final class GuiService {
         DETAIL_CLOSE_NOTE_SLOT,
         item(
             Material.NAME_TAG,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_CLOSE_NOTE_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_CLOSE_NOTE_NAME),
             plugin
                 .messages()
                 .components(
@@ -1675,7 +1710,7 @@ public final class GuiService {
                     Map.of(
                         "note",
                         report.closeNote().isBlank()
-                            ? plugin.messages().plain(MessageKeys.GENERAL_NONE)
+                            ? currentMessages().plain(MessageKeys.GENERAL_NONE)
                             : report.closeNote()))));
 
     if (!report.chatSelections().isEmpty()) {
@@ -1778,8 +1813,8 @@ public final class GuiService {
         REPLIES_SLOT,
         item(
             Material.WRITABLE_BOOK,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_REPLIES_NAME, placeholders),
-            plugin.messages().components(MessageKeys.GUI_DETAIL_REPLIES_LORE, placeholders)));
+            currentMessages().component(MessageKeys.GUI_DETAIL_REPLIES_NAME, placeholders),
+            currentMessages().components(MessageKeys.GUI_DETAIL_REPLIES_LORE, placeholders)));
 
     inventory.setItem(
         REFRESH_SLOT,
@@ -1800,6 +1835,7 @@ public final class GuiService {
   }
 
   public void openVerdict(Player player, long reportId) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -1828,7 +1864,7 @@ public final class GuiService {
         4,
         item(
             Material.BOOK,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_INFO_NAME, summaryPlaceholders),
+            currentMessages().component(MessageKeys.GUI_DETAIL_INFO_NAME, summaryPlaceholders),
             plugin
                 .messages()
                 .components(MessageKeys.GUI_DETAIL_INFO_LORE, summaryPlaceholders)));
@@ -1866,7 +1902,7 @@ public final class GuiService {
         45,
         item(
             Material.SPECTRAL_ARROW,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_NEXT_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_NEXT_NAME),
             plugin
                 .messages()
                 .components(
@@ -1883,6 +1919,7 @@ public final class GuiService {
   }
 
   public void openDelete(Player player, long reportId) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -1924,6 +1961,7 @@ public final class GuiService {
   }
 
   public void openNotes(Player player, long reportId, int requestedPage) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -1959,15 +1997,15 @@ public final class GuiService {
       Map<String, String> placeholders =
           Map.of(
               "author", note.authorName(),
-              "time", TimeText.absolute(note.createdAt(), plugin.messages()),
+              "time", TimeText.absolute(note.createdAt(), currentMessages()),
               "text", note.text());
 
       inventory.setItem(
           slot,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.GUI_NOTES_ITEM_NAME, placeholders),
-              plugin.messages().components(MessageKeys.GUI_NOTES_ITEM_LORE, placeholders)));
+              currentMessages().component(MessageKeys.GUI_NOTES_ITEM_NAME, placeholders),
+              currentMessages().components(MessageKeys.GUI_NOTES_ITEM_LORE, placeholders)));
 
       index++;
     }
@@ -1977,7 +2015,7 @@ public final class GuiService {
       inventory.setItem(
           EMPTY_SLOT,
           item(
-              Material.PAPER, plugin.messages().component(MessageKeys.GUI_NOTES_EMPTY), List.of()));
+              Material.PAPER, currentMessages().component(MessageKeys.GUI_NOTES_EMPTY), List.of()));
     }
 
     inventory.setItem(
@@ -1999,6 +2037,7 @@ public final class GuiService {
   }
 
   public void openReplies(Player player, long reportId, int requestedPage) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -2038,7 +2077,7 @@ public final class GuiService {
       Map<String, String> placeholders =
           Map.of(
               "author", reply.authorName(),
-              "time", TimeText.absolute(reply.createdAt(), plugin.messages()),
+              "time", TimeText.absolute(reply.createdAt(), currentMessages()),
               "text", reply.text(),
               "role",
                   plugin
@@ -2052,8 +2091,8 @@ public final class GuiService {
           slot,
           item(
               reply.staff() ? Material.WRITTEN_BOOK : Material.PAPER,
-              plugin.messages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
-              plugin.messages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
+              currentMessages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
+              currentMessages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
 
       index++;
     }
@@ -2064,7 +2103,7 @@ public final class GuiService {
           EMPTY_SLOT,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.GUI_REPLIES_EMPTY),
+              currentMessages().component(MessageKeys.GUI_REPLIES_EMPTY),
               List.of()));
     }
 
@@ -2087,6 +2126,7 @@ public final class GuiService {
   }
 
   public void openEvidence(Player player, Report report, Evidence evidence) {
+    setViewer(player);
 
     ReportDeskHolder holder =
         ReportDeskHolder.of(ReportDeskHolder.Type.EVIDENCE, report == null ? 0L : report.id());
@@ -2104,7 +2144,7 @@ public final class GuiService {
           EMPTY_SLOT,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.EVIDENCE_NOT_CAPTURED),
+              currentMessages().component(MessageKeys.EVIDENCE_NOT_CAPTURED),
               List.of()));
 
       closeButton(inventory);
@@ -2120,8 +2160,8 @@ public final class GuiService {
         4,
         item(
             Material.PLAYER_HEAD,
-            plugin.messages().component(MessageKeys.GENERAL_EVIDENCE),
-            plugin.view().evidenceSummary(evidence)));
+            currentMessages().component(MessageKeys.GENERAL_EVIDENCE),
+            plugin.view().evidenceSummary(evidence, currentMessages())));
 
     if (!evidence.world().isBlank()) {
 
@@ -2177,7 +2217,7 @@ public final class GuiService {
 
     if (inventoryLore.isEmpty()) {
 
-      inventoryLore.add(plugin.messages().component(MessageKeys.EVIDENCE_INVENTORY_EMPTY));
+      inventoryLore.add(currentMessages().component(MessageKeys.EVIDENCE_INVENTORY_EMPTY));
     }
 
     inventory.setItem(
@@ -2204,7 +2244,7 @@ public final class GuiService {
           22,
           item(
               Material.IRON_CHESTPLATE,
-              plugin.messages().component(MessageKeys.EVIDENCE_ARMOR, Map.of("items", "")),
+              currentMessages().component(MessageKeys.EVIDENCE_ARMOR, Map.of("items", "")),
               armorLore));
     }
 
@@ -2218,21 +2258,21 @@ public final class GuiService {
               .component(
                   MessageKeys.EVIDENCE_CHAT_LINE,
                   Map.of(
-                      "time", TimeText.absolute(sample.createdAt(), plugin.messages()),
+                      "time", TimeText.absolute(sample.createdAt(), currentMessages()),
                       "player", sample.playerName(),
                       "message", sample.message())));
     }
 
     if (chatLore.isEmpty()) {
 
-      chatLore.add(plugin.messages().component(MessageKeys.EVIDENCE_CHAT_EMPTY));
+      chatLore.add(currentMessages().component(MessageKeys.EVIDENCE_CHAT_EMPTY));
     }
 
     inventory.setItem(
         24,
         item(
             Material.WRITABLE_BOOK,
-            plugin.messages().component(MessageKeys.EVIDENCE_CHAT),
+            currentMessages().component(MessageKeys.EVIDENCE_CHAT),
             chatLore));
 
     List<String> breakLore = new ArrayList<>();
@@ -2245,7 +2285,7 @@ public final class GuiService {
               .component(
                   MessageKeys.EVIDENCE_BLOCK_BREAK_LINE,
                   Map.of(
-                      "time", TimeText.absolute(sample.createdAt(), plugin.messages()),
+                      "time", TimeText.absolute(sample.createdAt(), currentMessages()),
                       "world", sample.world(),
                       "x", String.valueOf(sample.x()),
                       "y", String.valueOf(sample.y()),
@@ -2274,7 +2314,7 @@ public final class GuiService {
               .component(
                   MessageKeys.EVIDENCE_MOVEMENT_LINE,
                   Map.of(
-                      "time", TimeText.absolute(sample.createdAt(), plugin.messages()),
+                      "time", TimeText.absolute(sample.createdAt(), currentMessages()),
                       "world", sample.world(),
                       "x", format(sample.x()),
                       "y", format(sample.y()),
@@ -2314,6 +2354,7 @@ public final class GuiService {
    * <p>snapshot has been loaded.
    */
   public void loadEvidence(Player player, Report report) {
+    setViewer(player);
 
     if (!plugin.config().evidence().enabled()) {
 
@@ -2389,6 +2430,7 @@ public final class GuiService {
    * <p>full target chat history with the reporter's selections highlighted.
    */
   public void loadChatReview(Player player, Report report) {
+    setViewer(player);
 
     if (!plugin.config().evidence().enabled()) {
 
@@ -2466,6 +2508,7 @@ public final class GuiService {
   }
 
   public void openChatReview(Player player, Report report, Evidence evidence, int requestedPage) {
+    setViewer(player);
 
     if (report == null || evidence == null) {
 
@@ -2489,6 +2532,7 @@ public final class GuiService {
 
   private void renderChatReview(
       Player player, Report report, ChatReviewState state, int requestedPage) {
+    setViewer(player);
 
     int pageSize =
         Math.min(plugin.config().reports().guiPageSize(), actionReservedListCapacity());
@@ -2517,8 +2561,8 @@ public final class GuiService {
         4,
         item(
             Material.WRITTEN_BOOK,
-            plugin.messages().component(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_NAME, summary),
-            plugin.messages().components(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_LORE, summary)));
+            currentMessages().component(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_NAME, summary),
+            currentMessages().components(MessageKeys.ADMIN_GUI_CHAT_SUMMARY_LORE, summary)));
 
     int index = 0;
 
@@ -2536,7 +2580,7 @@ public final class GuiService {
       Map<String, String> placeholders =
           Map.of(
               "player", sample.playerName(),
-              "time", TimeText.absolute(sample.createdAt(), plugin.messages()),
+              "time", TimeText.absolute(sample.createdAt(), currentMessages()),
               "message", sample.message());
 
       inventory.setItem(
@@ -2567,7 +2611,7 @@ public final class GuiService {
           EMPTY_SLOT,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.ADMIN_GUI_CHAT_EMPTY),
+              currentMessages().component(MessageKeys.ADMIN_GUI_CHAT_EMPTY),
               List.of()));
     }
 
@@ -2583,6 +2627,7 @@ public final class GuiService {
   }
 
   private void clickAdminChat(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -2634,6 +2679,7 @@ public final class GuiService {
   }
 
   public void showStats(Player player) {
+    setViewer(player);
 
     if (player == null) {
 
@@ -2655,12 +2701,14 @@ public final class GuiService {
 
   /** The filter every history screen works with: always restricted to one player's own reports. */
   private ReportFilter ownBaseFilter(Player player) {
+    setViewer(player);
 
     return ReportFilter.all().withReporter(player.getUniqueId());
   }
 
   /** Opens the player's report history list with the given status/category/sort filter. */
   public void openHistory(Player player, ReportFilter filter, int requestedPage) {
+    setViewer(player);
 
     if (!plugin.config().gui().enabled()) {
 
@@ -2680,6 +2728,7 @@ public final class GuiService {
   }
 
   private void renderHistoryList(Player player, ReportFilter filter, int requestedPage) {
+    setViewer(player);
 
     // The reporter restriction is forced here regardless of the incoming
     // filter, so a tampered or stale filter can never leak other players' data.
@@ -2708,7 +2757,7 @@ public final class GuiService {
 
     placeholders.put("total", String.valueOf(page.totalItems()));
 
-    placeholders.put("filter", plugin.view().filterLabel(effective));
+    placeholders.put("filter", plugin.view().filterLabel(effective, currentMessages()));
 
     List<Report> own = plugin.repository().byReporter(player.getUniqueId());
 
@@ -2738,21 +2787,21 @@ public final class GuiService {
         inventory,
         Material.BOOK,
         MessageKeys.GUI_HISTORY_HEADER_NAME,
-        plugin.messages().components(MessageKeys.GUI_HISTORY_HEADER_LORE, placeholders));
+        currentMessages().components(MessageKeys.GUI_HISTORY_HEADER_LORE, placeholders));
 
     inventory.setItem(
         TOP_LEFT_SLOT,
         item(
             Material.HOPPER,
-            plugin.messages().component(MessageKeys.GUI_FILTER_NAME, Map.of("status", plugin.view().filterLabel(effective))),
-            plugin.messages().components(MessageKeys.GUI_FILTER_LORE, Map.of("status", plugin.view().filterLabel(effective)))));
+            currentMessages().component(MessageKeys.GUI_FILTER_NAME, Map.of("status", plugin.view().filterLabel(effective, currentMessages()))),
+            currentMessages().components(MessageKeys.GUI_FILTER_LORE, Map.of("status", plugin.view().filterLabel(effective, currentMessages())))));
 
     inventory.setItem(
         TOP_RIGHT_SLOT,
         item(
             Material.COMPASS,
-            plugin.messages().component(MessageKeys.GUI_SEARCH_NAME),
-            plugin.messages().components(MessageKeys.GUI_SEARCH_LORE)));
+            currentMessages().component(MessageKeys.GUI_SEARCH_NAME),
+            currentMessages().components(MessageKeys.GUI_SEARCH_LORE)));
 
     int index = 0;
 
@@ -2789,7 +2838,7 @@ public final class GuiService {
 
       inventory.setItem(
           EMPTY_SLOT,
-          item(Material.PAPER, plugin.messages().component(MessageKeys.REPORT_OWN_EMPTY), List.of()));
+          item(Material.PAPER, currentMessages().component(MessageKeys.REPORT_OWN_EMPTY), List.of()));
     }
 
     backButton(inventory);
@@ -2807,7 +2856,7 @@ public final class GuiService {
 
   private Map<String, String> historyItemPlaceholders(Report report) {
 
-    Messages messages = plugin.messages();
+    Messages messages = currentMessages();
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -2832,6 +2881,7 @@ public final class GuiService {
   }
 
   private void openHistoryFilter(Player player, int requestedPage) {
+    setViewer(player);
 
     HistoryState state =
         historyStates.computeIfAbsent(player.getUniqueId(), ignored -> new HistoryState());
@@ -2853,20 +2903,20 @@ public final class GuiService {
             Map.of("page", String.valueOf(page.page()), "pages", String.valueOf(page.totalPages())));
 
     Map<String, String> filterPlaceholders =
-        Map.of("status", plugin.view().filterLabel(effective));
+        Map.of("status", plugin.view().filterLabel(effective, currentMessages()));
 
     inventory.setItem(
         TOP_LEFT_SLOT,
         item(
             Material.BOOK,
-            plugin.messages().component(MessageKeys.GUI_FILTER_NAME, filterPlaceholders),
-            plugin.messages().components(MessageKeys.GUI_FILTER_LORE, filterPlaceholders)));
+            currentMessages().component(MessageKeys.GUI_FILTER_NAME, filterPlaceholders),
+            currentMessages().components(MessageKeys.GUI_FILTER_LORE, filterPlaceholders)));
 
     header(
         inventory,
         Material.HOPPER,
         MessageKeys.GUI_HISTORY_HEADER_NAME,
-        plugin.messages().components(MessageKeys.GUI_HISTORY_HEADER_LORE, historySummary(player)));
+        currentMessages().components(MessageKeys.GUI_HISTORY_HEADER_LORE, historySummary(player)));
 
     for (int index = 0; index < FILTER_STATUSES.length; index++) {
 
@@ -2898,7 +2948,7 @@ public final class GuiService {
 
     String category =
         effective.category().isBlank()
-            ? plugin.messages().plain(MessageKeys.GUI_FILTER_ALL_CATEGORIES)
+            ? currentMessages().plain(MessageKeys.GUI_FILTER_ALL_CATEGORIES)
             : plugin.categoryDisplay(effective.category());
 
     inventory.setItem(
@@ -2912,20 +2962,20 @@ public final class GuiService {
 
     String sort =
         switch (effective.sort()) {
-          case OLDEST -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_OLDEST);
+          case OLDEST -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_OLDEST);
 
-          case PRIORITY -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_PRIORITY);
+          case PRIORITY -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_PRIORITY);
 
-          case SMART -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_SMART);
+          case SMART -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_SMART);
 
-          default -> plugin.messages().plain(MessageKeys.GUI_FILTER_SORT_NEWEST);
+          default -> currentMessages().plain(MessageKeys.GUI_FILTER_SORT_NEWEST);
         };
 
     inventory.setItem(
         FILTER_SORT_SLOT,
         item(
             Material.CLOCK,
-            plugin.messages().component(MessageKeys.GUI_FILTER_SORT_NAME, Map.of("sort", sort)),
+            currentMessages().component(MessageKeys.GUI_FILTER_SORT_NAME, Map.of("sort", sort)),
             components(MessageKeys.GUI_FILTER_SORT_LORE)));
 
     inventory.setItem(
@@ -2945,6 +2995,7 @@ public final class GuiService {
   }
 
   private Map<String, String> historySummary(Player player) {
+    setViewer(player);
 
     List<Report> own = plugin.repository().byReporter(player.getUniqueId());
 
@@ -2981,6 +3032,7 @@ public final class GuiService {
    * <p>re-checked on every open; the screens expose no modification actions at all.
    */
   public void openHistoryDetail(Player player, long reportId) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -3014,14 +3066,14 @@ public final class GuiService {
         4,
         item(
             Material.BOOK,
-            plugin.messages().component(MessageKeys.GUI_HISTORY_INFO_NAME, placeholders),
-            plugin.messages().components(MessageKeys.GUI_HISTORY_INFO_LORE, placeholders)));
+            currentMessages().component(MessageKeys.GUI_HISTORY_INFO_NAME, placeholders),
+            currentMessages().components(MessageKeys.GUI_HISTORY_INFO_LORE, placeholders)));
 
     inventory.setItem(
         10,
         item(
             Material.WRITABLE_BOOK,
-            plugin.messages().component(MessageKeys.GUI_DETAIL_DETAIL_NAME),
+            currentMessages().component(MessageKeys.GUI_DETAIL_DETAIL_NAME),
             plugin
                 .messages()
                 .components(
@@ -3029,12 +3081,12 @@ public final class GuiService {
                     Map.of(
                         "detail",
                         report.detail().isBlank()
-                            ? plugin.messages().plain(MessageKeys.GENERAL_NONE)
+                            ? currentMessages().plain(MessageKeys.GENERAL_NONE)
                             : report.detail()))));
 
     List<String> resultLore = new ArrayList<>();
 
-    Messages messages = plugin.messages();
+    Messages messages = currentMessages();
 
     if (report.isTerminal()) {
 
@@ -3092,14 +3144,14 @@ public final class GuiService {
         12,
         item(
             Material.SPYGLASS,
-            plugin.messages().component(MessageKeys.GUI_HISTORY_RESULT_NAME, placeholders),
+            currentMessages().component(MessageKeys.GUI_HISTORY_RESULT_NAME, placeholders),
             resultLore));
 
     inventory.setItem(
         14,
         item(
             Material.CHEST,
-            plugin.messages().component(MessageKeys.GUI_HISTORY_EVIDENCE_NAME, placeholders),
+            currentMessages().component(MessageKeys.GUI_HISTORY_EVIDENCE_NAME, placeholders),
             plugin
                 .messages()
                 .components(
@@ -3131,8 +3183,8 @@ public final class GuiService {
         28,
         item(
             Material.WRITABLE_BOOK,
-            plugin.messages().component(MessageKeys.GUI_HISTORY_REPLIES_NAME, repliesPlaceholders),
-            plugin.messages().components(
+            currentMessages().component(MessageKeys.GUI_HISTORY_REPLIES_NAME, repliesPlaceholders),
+            currentMessages().components(
                 MessageKeys.GUI_HISTORY_REPLIES_LORE, repliesPlaceholders)));
 
     if (playerRepliesAllowed()) {
@@ -3168,8 +3220,8 @@ public final class GuiService {
   private String slaValue(Report report) {
 
     return report.slaDueAt() <= 0L
-        ? plugin.messages().plain(MessageKeys.GENERAL_SLA_NONE)
-        : TimeText.absolute(report.slaDueAt(), plugin.messages());
+        ? currentMessages().plain(MessageKeys.GENERAL_SLA_NONE)
+        : TimeText.absolute(report.slaDueAt(), currentMessages());
   }
 
   private boolean playerRepliesAllowed() {
@@ -3180,6 +3232,7 @@ public final class GuiService {
   }
 
   public void openHistoryReplies(Player player, long reportId, int requestedPage) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -3218,7 +3271,7 @@ public final class GuiService {
       Map<String, String> placeholders =
           Map.of(
               "author", reply.authorName(),
-              "time", TimeText.absolute(reply.createdAt(), plugin.messages()),
+              "time", TimeText.absolute(reply.createdAt(), currentMessages()),
               "text", reply.text(),
               "role",
                   plugin
@@ -3232,8 +3285,8 @@ public final class GuiService {
           slot,
           item(
               reply.staff() ? Material.WRITTEN_BOOK : Material.PAPER,
-              plugin.messages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
-              plugin.messages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
+              currentMessages().component(MessageKeys.GUI_REPLIES_ITEM_NAME, placeholders),
+              currentMessages().components(MessageKeys.GUI_REPLIES_ITEM_LORE, placeholders)));
 
       index++;
     }
@@ -3244,7 +3297,7 @@ public final class GuiService {
           EMPTY_SLOT,
           item(
               Material.PAPER,
-              plugin.messages().component(MessageKeys.GUI_REPLIES_EMPTY),
+              currentMessages().component(MessageKeys.GUI_REPLIES_EMPTY),
               List.of()));
     }
 
@@ -3288,6 +3341,8 @@ public final class GuiService {
 
       return;
     }
+
+    setViewer(player);
 
     if (event.getClickedInventory() == null
         || !event.getClickedInventory().equals(event.getInventory())) {
@@ -3365,6 +3420,7 @@ public final class GuiService {
   }
 
   private void clickPlayerSelect(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -3464,6 +3520,7 @@ public final class GuiService {
   }
 
   private void clickCategorySelect(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -3505,6 +3562,7 @@ public final class GuiService {
   }
 
   private void clickConfirm(Player player, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -3585,6 +3643,7 @@ public final class GuiService {
   }
 
   private void submitFlow(Player player, FlowState flow) {
+    setViewer(player);
 
     if (flow.target.isBlank()) {
 
@@ -3643,6 +3702,7 @@ public final class GuiService {
 
   private void clickAdminList(
       Player player, ReportDeskHolder holder, int slot, boolean rightClick) {
+    setViewer(player);
 
     AdminState state =
         adminStates.computeIfAbsent(player.getUniqueId(), ignored -> new AdminState());
@@ -3807,6 +3867,7 @@ public final class GuiService {
   }
 
   private void clickAdminFilter(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     AdminState state =
         adminStates.computeIfAbsent(player.getUniqueId(), ignored -> new AdminState());
@@ -3958,6 +4019,7 @@ public final class GuiService {
   }
 
   private void clickAdminDetail(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     Report report = plugin.repository().get(holder.reportId()).orElse(null);
 
@@ -4186,6 +4248,7 @@ public final class GuiService {
   }
 
   private void openNextOpenReport(Player player, long currentId) {
+    setViewer(player);
 
     Report next = firstOpenReport(ReportStatus.OPEN, currentId);
 
@@ -4229,6 +4292,7 @@ public final class GuiService {
   }
 
   private void clickVerdict(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4347,6 +4411,7 @@ public final class GuiService {
       String staffName,
       boolean punishDone,
       boolean rewardDone) {
+    setViewer(player);
 
     if (report == null) {
 
@@ -4379,8 +4444,8 @@ public final class GuiService {
         HEADER_SLOT,
         item(
             Material.BOOK,
-            plugin.messages().component(MessageKeys.GUI_POST_PROCESS_INFO_NAME, info),
-            plugin.messages().components(MessageKeys.GUI_POST_PROCESS_INFO_LORE, info)));
+            currentMessages().component(MessageKeys.GUI_POST_PROCESS_INFO_NAME, info),
+            currentMessages().components(MessageKeys.GUI_POST_PROCESS_INFO_LORE, info)));
 
     PostProcessService pp = plugin.postProcess();
 
@@ -4460,7 +4525,7 @@ public final class GuiService {
       List<String> lore =
           new ArrayList<>(components(loreKey, info));
 
-      lore.add(plugin.messages().component(MessageKeys.GUI_POST_PROCESS_COMMAND_LINE, Map.of("text", command)));
+      lore.add(currentMessages().component(MessageKeys.GUI_POST_PROCESS_COMMAND_LINE, Map.of("text", command)));
 
       inventory.setItem(slots[i], item(Material.PAPER, component(nameKey), lore));
     }
@@ -4472,7 +4537,7 @@ public final class GuiService {
     if (remaining > 0) {
 
       allLoreList.add(
-          plugin.messages()
+          currentMessages()
               .component(
                   MessageKeys.GUI_POST_PROCESS_COMMAND_MORE, Map.of("count", String.valueOf(remaining))));
     }
@@ -4481,7 +4546,7 @@ public final class GuiService {
     // so the panel re-open after a click cannot be clicked into a second execution.
     if (done) {
 
-      allLoreList.add(plugin.messages().component(MessageKeys.GUI_POST_PROCESS_ALREADY_EXECUTED));
+      allLoreList.add(currentMessages().component(MessageKeys.GUI_POST_PROCESS_ALREADY_EXECUTED));
 
       inventory.setItem(
           allSlot,
@@ -4496,6 +4561,7 @@ public final class GuiService {
   }
 
   private void clickPostProcess(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT || slot == POST_PROCESS_SKIP) {
 
@@ -4602,6 +4668,7 @@ public final class GuiService {
   }
 
   private void clickDelete(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4645,6 +4712,7 @@ public final class GuiService {
   }
 
   private void clickNotes(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4711,6 +4779,7 @@ public final class GuiService {
   }
 
   private void clickReplies(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4772,6 +4841,7 @@ public final class GuiService {
   }
 
   private void clickEvidence(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4793,6 +4863,7 @@ public final class GuiService {
   // ---------------------------------------------------------------------
 
   private void clickHistoryList(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT || slot == BACK_SLOT) {
 
@@ -4885,6 +4956,7 @@ public final class GuiService {
   }
 
   private void clickHistoryFilter(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     if (slot == CLOSE_SLOT) {
 
@@ -4992,6 +5064,7 @@ public final class GuiService {
   }
 
   private void clickHistoryDetail(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     Report report = ownHistoryReport(player, holder.reportId());
 
@@ -5079,6 +5152,7 @@ public final class GuiService {
 
   /** Re-checks ownership before any history screen work; null when the report is not the player's. */
   private Report ownHistoryReport(Player player, long reportId) {
+    setViewer(player);
 
     Report report = plugin.repository().get(reportId).orElse(null);
 
@@ -5094,6 +5168,7 @@ public final class GuiService {
 
   /** Reuses the command-level cooldown so history replies cannot be flooded either. */
   private boolean allowPlayerReply(Player player) {
+    setViewer(player);
 
     long cooldown = plugin.config().limits().commandCooldownMillis();
 
@@ -5121,6 +5196,7 @@ public final class GuiService {
   }
 
   private void clickHistoryReplies(Player player, ReportDeskHolder holder, int slot) {
+    setViewer(player);
 
     Report report = ownHistoryReport(player, holder.reportId());
 
@@ -5204,6 +5280,7 @@ public final class GuiService {
   }
 
   private void afterDetailAction(Player player, ReportService.OpResult result) {
+    setViewer(player);
 
     if (!result.success() || result.report() == null) {
 
@@ -5221,6 +5298,7 @@ public final class GuiService {
   }
 
   private void notifyResult(Player player, ReportService.OpResult result) {
+    setViewer(player);
 
     play(
         player,
@@ -5232,6 +5310,7 @@ public final class GuiService {
   }
 
   boolean adminActionAllowed(Player player) {
+    setViewer(player);
 
     if (!player.hasPermission("reportdesk.admin")) {
 
@@ -5259,6 +5338,7 @@ public final class GuiService {
   }
 
   private boolean requirePermission(Player player, String permission) {
+    setViewer(player);
 
     if (player.hasPermission(permission)) {
 
@@ -5310,7 +5390,7 @@ public final class GuiService {
   Inventory create(ReportDeskHolder holder, String titleKey, Map<String, String> placeholders) {
 
     Inventory inventory =
-        Bukkit.createInventory(holder, SIZE, plugin.messages().component(titleKey, placeholders));
+        Bukkit.createInventory(holder, SIZE, currentMessages().component(titleKey, placeholders));
 
     holder.setInventory(inventory);
 
@@ -5337,9 +5417,9 @@ public final class GuiService {
     if (page > 1) {
 
       List<String> lore =
-          new ArrayList<>(plugin.messages().components(MessageKeys.GENERAL_PREVIOUS_LORE));
+          new ArrayList<>(currentMessages().components(MessageKeys.GENERAL_PREVIOUS_LORE));
 
-      lore.add(plugin.messages().component(MessageKeys.GUI_PAGE_NAME, placeholders));
+      lore.add(currentMessages().component(MessageKeys.GUI_PAGE_NAME, placeholders));
 
       inventory.setItem(
           PREVIOUS_SLOT, item(Material.ARROW, component(MessageKeys.GENERAL_PREVIOUS), lore));
@@ -5348,9 +5428,9 @@ public final class GuiService {
     if (page < totalPages) {
 
       List<String> lore =
-          new ArrayList<>(plugin.messages().components(MessageKeys.GENERAL_NEXT_LORE));
+          new ArrayList<>(currentMessages().components(MessageKeys.GENERAL_NEXT_LORE));
 
-      lore.add(plugin.messages().component(MessageKeys.GUI_PAGE_NAME, placeholders));
+      lore.add(currentMessages().component(MessageKeys.GUI_PAGE_NAME, placeholders));
 
       inventory.setItem(NEXT_SLOT, item(Material.ARROW, component(MessageKeys.GENERAL_NEXT), lore));
     }
@@ -5361,7 +5441,7 @@ public final class GuiService {
         PAGE_SLOT,
         item(
             Material.PAPER,
-            plugin.messages().component(MessageKeys.GUI_PAGE_NAME, placeholders),
+            currentMessages().component(MessageKeys.GUI_PAGE_NAME, placeholders),
             List.of()));
   }
 
@@ -5436,7 +5516,7 @@ public final class GuiService {
       Map<String, String> placeholders) {
 
     inventory.setItem(
-        HEADER_SLOT, item(material, plugin.messages().component(nameKey, placeholders), lore));
+        HEADER_SLOT, item(material, currentMessages().component(nameKey, placeholders), lore));
   }
 
   void fill(Inventory inventory, ReportDeskHolder holder) {
@@ -5709,9 +5789,9 @@ public final class GuiService {
   /** Renders an unavailable action as a neutral grey item with a localized reason. */
   ItemStack mutedItem(String nameKey, String reasonKey) {
 
-    String name = ChatColor.GRAY + plugin.messages().plain(nameKey);
+    String name = ChatColor.GRAY + currentMessages().plain(nameKey);
 
-    String reason = ChatColor.DARK_GRAY + plugin.messages().plain(reasonKey);
+    String reason = ChatColor.DARK_GRAY + currentMessages().plain(reasonKey);
 
     return item(Material.GRAY_DYE, name, List.of(reason));
   }
@@ -5753,22 +5833,22 @@ public final class GuiService {
     }
 
     return accentItem(
-        material, plugin.messages().component(nameKey, placeholders), components(loreKey, placeholders), accent);
+        material, currentMessages().component(nameKey, placeholders), components(loreKey, placeholders), accent);
   }
 
   private String component(String key) {
 
-    return plugin.messages().component(key);
+    return currentMessages().component(key);
   }
 
   private List<String> components(String key) {
 
-    return plugin.messages().components(key, Map.of());
+    return currentMessages().components(key, Map.of());
   }
 
   private List<String> components(String key, Map<String, String> placeholders) {
 
-    return plugin.messages().components(key, placeholders);
+    return currentMessages().components(key, placeholders);
   }
 
   Material statusMaterial(ReportStatus status) {
@@ -5806,14 +5886,16 @@ public final class GuiService {
   }
 
   private void send(Player player, String key, Map<String, String> placeholders) {
+    setViewer(player);
 
     if (player != null && player.isOnline()) {
 
-      player.sendMessage(plugin.messages().prefixed(key, placeholders));
+      player.sendMessage(currentMessages().prefixed(key, placeholders));
     }
   }
 
   void play(Player player, String sound) {
+    setViewer(player);
 
     if (player == null
         || sound == null
@@ -5846,6 +5928,7 @@ public final class GuiService {
    * (or when the player is null/offline) it degrades to the legacy main-thread scheduler.
    */
   void runSync(Player player, Runnable task) {
+    setViewer(player);
 
     if (!plugin.isEnabled()) {
 

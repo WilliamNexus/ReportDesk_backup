@@ -75,7 +75,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
@@ -136,7 +136,7 @@ public final class ReportViewService {
         MessageKeys.GENERAL_PRIORITY,
         messages.plain(NotificationService.priorityKey(report.priority())));
 
-    infoLine(sender, MessageKeys.GENERAL_SLA, slaText(report));
+    infoLine(sender, MessageKeys.GENERAL_SLA, slaText(report, messages));
 
     infoLine(sender, MessageKeys.GENERAL_REPLIES, replySummary(report));
 
@@ -170,7 +170,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
@@ -248,7 +248,7 @@ public final class ReportViewService {
         MessageKeys.GENERAL_PRIORITY,
         messages.plain(NotificationService.priorityKey(report.priority())));
 
-    ownInfoLine(sender, MessageKeys.GENERAL_SLA, slaText(report));
+    ownInfoLine(sender, MessageKeys.GENERAL_SLA, slaText(report, messages));
 
     ownInfoLine(sender, MessageKeys.GENERAL_REPLIES, replySummary(report));
 
@@ -314,7 +314,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     // Unsorted snapshot: the statistics pass does not need the newest-first order.
     ReportStats stats = cachedStats();
@@ -395,7 +395,7 @@ public final class ReportViewService {
    */
   private void sendTrend(CommandSender sender, Integer trendDaysOverride) {
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     int days =
         trendDaysOverride != null
@@ -500,7 +500,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
@@ -546,13 +546,13 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
             MessageKeys.ADMIN_LIST_HEADER,
             Map.of(
-                "filter", filterLabel(filter),
+                "filter", filterLabel(filter, messages),
                 "count", String.valueOf(page.totalItems()))));
 
     if (page.items().isEmpty()) {
@@ -564,7 +564,7 @@ public final class ReportViewService {
 
     for (Report report : page.items()) {
 
-      sender.sendMessage(messages.component(MessageKeys.ADMIN_LIST_LINE, linePlaceholders(report)));
+      sender.sendMessage(messages.component(MessageKeys.ADMIN_LIST_LINE, linePlaceholders(report, messages)));
     }
 
     if (page.totalPages() > 1) {
@@ -586,7 +586,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
@@ -601,7 +601,7 @@ public final class ReportViewService {
 
     for (Report report : page.items()) {
 
-      sender.sendMessage(messages.component(MessageKeys.REPORT_OWN_LINE, linePlaceholders(report)));
+      sender.sendMessage(messages.component(MessageKeys.REPORT_OWN_LINE, linePlaceholders(report, messages)));
     }
 
     if (page.totalPages() > 1) {
@@ -626,7 +626,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     ReportFilter effective = (filter == null ? ReportFilter.all() : filter).withReporter(reporterId);
 
@@ -654,7 +654,7 @@ public final class ReportViewService {
         messages.component(
             MessageKeys.REPORT_HISTORY_HEADER,
             Map.of(
-                "filter", filterLabel(effective),
+                "filter", filterLabel(effective, messages),
                 "count", String.valueOf(result.totalItems()))));
 
     sender.sendMessage(
@@ -673,7 +673,7 @@ public final class ReportViewService {
 
       for (Report report : result.items()) {
 
-        sender.sendMessage(messages.component(MessageKeys.REPORT_OWN_LINE, linePlaceholders(report)));
+        sender.sendMessage(messages.component(MessageKeys.REPORT_OWN_LINE, linePlaceholders(report, messages)));
       }
     }
 
@@ -697,7 +697,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     sender.sendMessage(
         messages.component(
@@ -738,7 +738,7 @@ public final class ReportViewService {
       return;
     }
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     long reportId = report == null ? 0L : report.id();
 
@@ -879,11 +879,9 @@ public final class ReportViewService {
     }
   }
 
-  public String filterLabel(ReportFilter filter) {
+  public String filterLabel(ReportFilter filter, Messages messages) {
 
     ReportFilter effective = filter == null ? ReportFilter.all() : filter;
-
-    Messages messages = plugin.messages();
 
     String status =
         effective.statuses().isEmpty()
@@ -938,9 +936,7 @@ public final class ReportViewService {
     return String.join(" · ", parts);
   }
 
-  public List<String> evidenceSummary(Evidence evidence) {
-
-    Messages messages = plugin.messages();
+  public List<String> evidenceSummary(Evidence evidence, Messages messages) {
 
     java.util.ArrayList<String> lines = new java.util.ArrayList<>();
 
@@ -984,7 +980,7 @@ public final class ReportViewService {
 
   private void infoLine(CommandSender sender, String labelKey, String value) {
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -997,7 +993,7 @@ public final class ReportViewService {
 
   private void ownInfoLine(CommandSender sender, String labelKey, String value) {
 
-    Messages messages = plugin.messages();
+    Messages messages = plugin.messagesFor(sender);
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -1008,9 +1004,7 @@ public final class ReportViewService {
     sender.sendMessage(messages.component(MessageKeys.REPORT_OWN_INFO_LINE, placeholders));
   }
 
-  private Map<String, String> linePlaceholders(Report report) {
-
-    Messages messages = plugin.messages();
+  private Map<String, String> linePlaceholders(Report report, Messages messages) {
 
     Map<String, String> placeholders = new LinkedHashMap<>();
 
@@ -1029,7 +1023,7 @@ public final class ReportViewService {
     placeholders.put(
         "priority", messages.plain(NotificationService.priorityKey(report.priority())));
 
-    placeholders.put("sla", slaText(report));
+    placeholders.put("sla", slaText(report, messages));
 
     placeholders.put(
         "overdue",
@@ -1043,9 +1037,7 @@ public final class ReportViewService {
     return placeholders;
   }
 
-  private String slaText(Report report) {
-
-    Messages messages = plugin.messages();
+  private String slaText(Report report, Messages messages) {
 
     if (report.slaDueAt() <= 0L) {
 
