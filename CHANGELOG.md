@@ -11,6 +11,29 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：玩家举报在 Paper/Folia 1.21 上点分类无反应、管理面板无法打开（NoSuchFieldError，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了一个导致 1.21 服务端上玩家举报流程与管理面板整体失效的严重兼容性缺陷。`GuiService.accentItem()` 通过静态字段 `Enchantment.DURABILITY` 给主操作按钮加附魔辉光；该字段在 Bukkit 1.20.5 附魔系统数据化改造后被移除，插件虽针对 1.20.1 API 编译通过，但在 Paper/Folia 1.21.11 上读取该字段会在运行时抛出 `NoSuchFieldError`。玩家举报时在分类选择页点击任一分类会进入 `openConfirm()`，其提交按钮调用 `accentItem()` 并抛错，异常发生在 `openInventory()` 之前，确认页因此始终无法打开，表现为「点任意分类都没有任何反应」；管理员执行 `/reportdesk` 打开主面板同样因 `accentItem()` 抛错而失败。本次改为按命名空间键（`unbreaking`）解析附魔，并把辉光逻辑包裹在防御性异常处理中，任何版本差异都只会让按钮失去辉光视觉效果，而不会再中断 GUI。
+
+ReportDesk 1.3.0 (unreleased) fixes a severe compatibility defect that broke the entire player report flow and admin panels on 1.21 servers. `GuiService.accentItem()` applied an enchantment glow to primary buttons via the static field `Enchantment.DURABILITY`; that field was removed when Bukkit made enchantments data-driven in 1.20.5. Although the plugin compiles against the 1.20.1 API, reading the field raised `NoSuchFieldError` at runtime on Paper/Folia 1.21.11. During reporting, clicking any category opened `openConfirm()`, whose submit button called `accentItem()` and threw before `openInventory()` ran, so the confirmation page never opened and clicks appeared to do nothing; admins running `/reportdesk` hit the same `accentItem()` failure and could not open the hub. The glow is now resolved by namespaced key (`unbreaking`) inside defensive exception handling, so any API difference can at most remove the cosmetic glow instead of breaking the GUI.
+
+**修复**
+- `GuiService.accentItem()`：不再读取已移除的 `Enchantment.DURABILITY` 静态字段，改为 `Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"))` 解析辉光附魔；附魔解析与附着整段置于 `try/catch (Throwable)` 内，任何版本差异下按钮辉光最多失效，绝不再中断确认页、队列、详情、裁决、删除等所有使用 `Accent.PRIMARY` / `Accent.DANGER` 的面板渲染。
+- 玩家举报链路（玩家选择 → 分类选择 → 聊天多选 → 确认 → 提交）与管理面板不再因该字段在 1.21 上抛错而中断。
+
+**优化**
+- 辉光效果在老版本与新版本服务端上均可正常呈现；无法解析附魔时统一降级为无辉光，不影响按钮文字、功能与点击行为。
+
+**测试**
+- `GuiBinaryCompatibilityTest` 新增 `guiNeverReadsRemovedEnchantmentStaticFields`：同时检查源码（剥离注释后）与编译后常量池，禁止 `Enchantment.DURABILITY` 字面引用回归。
+- `./gradlew test build` 全绿（433 项测试 0 失败）。
+
+**配置**
+- 未新增或修改配置项；辉光附魔 key 为代码内固定值，不受 config.yml 影响。
+
+**安全**
+- 未改变权限、限流、输入校验与异步存储逻辑；本次为纯 GUI 渲染兼容性修复。
+
 ### 修复：Web 控制台 purge 阻塞主线程、冷却/限流 map 无界增长、控制台共享冷却键、Bedrock 结案 NPE 与玩家回复复用管理冷却（缺陷修复，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复代码审查发现的五项缺陷。其一，网页控制台的 `/api/maintenance/purge` 端点过去在主线程内 `.join()` 等待清理任务的磁盘删除完成，`callOnMain` 的 15 秒上限会让主线程一直阻塞到 evidence/audit 文件删除结束，违反「主线程禁止阻塞式存储调用」的红线；现在改为由 HTTP 工作线程等待该异步 future（30 秒硬超时），主线程零阻塞，文件 IO 仍全部发生在专用存储线程。其二，`/report` 的 `lastUse` / `lastReply`、`/reports` 的 `lastUse` 与 `AutoDetectService` 的 `cooldownUntil` 四张 `ConcurrentHashMap` 过去只在玩家执行时写入、从不清理，长期运行的服务器上随历史玩家 UUID 无界增长；现在玩家退出时由 `PlayerSessionListener.onQuit` 统一调用新增的 `forget(UUID)` 清理。其三，`/reports` 命令对非玩家发送者（控制台、远程控制台、自动化脚本）一律落到固定的 `ZERO_UUID` 冷却键，使所有控制台操作共用同一个 300 毫秒冷却计时器；现在非玩家发送者直接放行，冷却仅约束玩家侧防刷。其四，Bedrock 结案表单回调 `openAdminVerdictForm` 里的 `note.trim()` 没有 null 防御，一旦上游 bridge 传入 null 即抛 NPE；现在改为 `note == null ? "" : note.trim()`，与 `ReportService.close` 的 null 防御保持一致。其五，玩家历史页回复的冷却过去复用了管理端的 `lastAdminAction` 时间戳表，导致某玩家的管理 GUI 操作会误伤其作为举报者的回复冷却；现在为玩家回复引入独立的 `lastPlayerReply` 表，并在 `GuiService.forget` 中同步清理。

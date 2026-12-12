@@ -56,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -5771,21 +5772,42 @@ public final class GuiService {
     };
   }
 
-  /** Applies a consistent visual treatment without changing the button's text or lore. */
+  /**
+   * Applies a consistent visual treatment without changing the button's text or lore.
+   *
+   * <p>The glow is purely decorative, so it must never be able to break a menu. Older code added a
+   * fake {@code Enchantment.DURABILITY} enchantment, but that static field was removed in Bukkit
+   * 1.20.5 when enchantments became data-driven; on Paper/Folia 1.21 reading it throws {@link
+   * NoSuchFieldError} (<em>not</em> an {@link Exception}), which aborted rendering before the
+   * inventory was opened and made every accented button - including the report confirm screen -
+   * silently do nothing. Resolve the "unbreaking" enchantment by its namespaced key instead and
+   * guard the whole block, so a stale or renamed API can at worst cost the glow, never the GUI.
+   */
   ItemStack accentItem(Material material, String name, List<String> lore, Accent accent) {
 
     ItemStack stack = item(material, name, lore);
 
     if (accent == Accent.PRIMARY || accent == Accent.DANGER) {
 
-      ItemMeta meta = stack.getItemMeta();
+      try {
 
-      if (meta != null) {
+        ItemMeta meta = stack.getItemMeta();
 
-        meta.addEnchant(Enchantment.DURABILITY, 1, true);
-        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+        if (meta != null) {
 
-        stack.setItemMeta(meta);
+          Enchantment glow = Enchantment.getByKey(NamespacedKey.minecraft("unbreaking"));
+
+          if (glow != null) {
+
+            meta.addEnchant(glow, 1, true);
+            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+
+            stack.setItemMeta(meta);
+          }
+        }
+      } catch (Throwable ignored) {
+
+        // The glow is cosmetic. Never let a runtime/API difference abort the whole panel.
       }
     }
 
