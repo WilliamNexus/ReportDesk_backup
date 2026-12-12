@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -34,11 +35,13 @@ import org.bukkit.entity.Player;
  * player-facing parts of the workflow in that player's own language and fall back to the
  * server's default language when the client language is not supported.
  *
- * <p>Detection is best-effort and safe: the Java client's locale is read reflectively (it changes
- * with the Paper build and is not a stable API), and every reflective step is wrapped so a
- * failure simply means "unknown" — which degrades to the default language and never throws.
- * Bedrock clients joining through Floodgate expose a locale too; that path is probed first and
- * falls back to the Java path.
+ * <p>Detection is layered and safe. The primary source is the stable Bukkit API
+ * {@link Player#getLocale()}, which every supported server core implements; older or unusual
+ * cores that return nothing are covered by a reflective probe of the player handle (the locale
+ * field moved between Minecraft versions, so several candidates are tried). Bedrock clients
+ * joining through Floodgate expose a locale too; that path is probed first. Every step is
+ * wrapped so a failure simply means "unknown" — which degrades to the default language and never
+ * throws.
  *
  * <p>The mapping from a raw client tag to one of the bundled languages is a pure function
  * ({@link #mapToSupportedLanguage(String)}) that is unit-testable without a Bukkit server.
@@ -154,6 +157,10 @@ public final class PlayerLanguageResolver {
    * Detects and caches the player's supported language. An unsupported or undetectable client
    * language stores nothing, so lookups fall back to the server default.
    *
+   * <p>A previously cached entry is dropped when the new detection result is unsupported (for
+   * example the player switched their client to a language this plugin does not ship), so the
+   * player never keeps seeing a language they no longer use.
+   *
    * @return the resolved bundled language, or {@code null} when unknown/unsupported
    */
   public String resolve(Player player, boolean allowJavaDetect) {
@@ -168,6 +175,10 @@ public final class PlayerLanguageResolver {
     if (language != null) {
 
       cache(player.getUniqueId(), language);
+
+    } else {
+
+      clear(player.getUniqueId());
     }
 
     return language;
@@ -246,11 +257,53 @@ public final class PlayerLanguageResolver {
   }
 
   /**
-   * Java client locale, read reflectively through the craft handle's packet listener. Paper uses
-   * Mojang mappings where the field is {@code locale} on the connection; older Spigot builds use
-   * a different name, so several candidates are tried.
+   * Java client locale. The stable source is {@link Player#getLocale()}: it returns the tag the
+   * client sent in its client-information packet (for example {@code en_us} or {@code zh_cn}),
+   * and it is maintained by every supported core.
+   *
+   * <p>Some cores return an empty string until that packet has been processed, and a few forks
+   * override the method to return {@code null}; both cases fall through to the reflective probe,
+   * which reads the same value straight from the player handle. The probe is also what keeps
+   * detection working on a core that changes the locale field name between Minecraft versions.
    */
   private String detectJavaLocale(Player player) {
+
+    String viaApi = detectViaBukkitApi(player);
+
+    if (viaApi != null) {
+
+      return viaApi;
+    }
+
+    return detectViaHandle(player);
+  }
+
+  /**
+   * Reads the locale through the Bukkit API. This is the primary path: unlike the reflective
+   * probe it survives server updates, because the API contract is stable even when the internal
+   * field is renamed or moved to another class.
+   */
+  private String detectViaBukkitApi(Player player) {
+
+    try {
+
+      String locale = player.getLocale();
+
+      return locale == null || locale.isBlank() ? null : locale;
+
+    } catch (RuntimeException | LinkageError exception) {
+
+      // A core that does not implement the method (or throws) is not fatal: try the handle.
+      return null;
+    }
+  }
+
+  /**
+   * Reflective fallback over the CraftPlayer handle. The locale lives on the client-information
+   * record in modern versions ({@code player.clientInformation.language()}) and on the connection
+   * in older ones ({@code connection.locale}); both shapes are probed.
+   */
+  private String detectViaHandle(Player player) {
 
     try {
 
@@ -259,6 +312,7 @@ public final class PlayerLanguageResolver {
       if (handleMethod == null) {
 
         return null;
+
       }
 
       Object handle = handleMethod.invoke(player);
@@ -268,6 +322,24 @@ public final class PlayerLanguageResolver {
         return null;
       }
 
+      // Modern Mojang mappings (1.20.5+): ServerPlayer#clientInformation, a record whose
+      // accessor is language(). Older builds keep the plain field name on the player itself.
+      Object clientInformation = findField(handle, "clientInformation");
+
+      String fromClientInformation = readLocaleValue(clientInformation);
+
+      if (fromClientInformation != null) {
+
+        return fromClientInformation;
+      }
+
+      String fromPlayer = readLocaleValue(findFirstField(handle, new String[] {"locale", "language"}));
+
+      if (fromPlayer != null) {
+
+        return fromPlayer;
+      }
+
       Object connection = findField(handle, "connection");
 
       if (connection == null) {
@@ -275,24 +347,54 @@ public final class PlayerLanguageResolver {
         return null;
       }
 
-      Object locale = findFirstField(connection, new String[] {"locale", "language"});
-
-      if (locale instanceof java.util.Locale javaLocale) {
-
-        return javaLocale.toString();
-      }
-
-      if (locale instanceof String string) {
-
-        return string;
-      }
-
-      return null;
+      return readLocaleValue(findFirstField(connection, new String[] {"locale", "language"}));
 
     } catch (RuntimeException | ReflectiveOperationException exception) {
 
       return null;
     }
+  }
+
+  /**
+   * Normalises one reflective locale candidate: a {@link java.util.Locale}, a {@code String}, or
+   * an object exposing a no-arg {@code language()} accessor (the client-information record).
+   */
+  private static String readLocaleValue(Object candidate) {
+
+    if (candidate == null) {
+
+      return null;
+    }
+
+    if (candidate instanceof java.util.Locale javaLocale) {
+
+      String tag = javaLocale.toString();
+
+      return tag.isBlank() ? null : tag;
+    }
+
+    if (candidate instanceof String string) {
+
+      return string.isBlank() ? null : string;
+    }
+
+    try {
+
+      Method language = candidate.getClass().getMethod("language");
+
+      Object value = language.invoke(candidate);
+
+      if (value instanceof String string && !string.isBlank()) {
+
+        return string;
+      }
+
+    } catch (ReflectiveOperationException | RuntimeException ignored) {
+
+      // Not a client-information record; nothing to read here.
+    }
+
+    return null;
   }
 
   private static Method findMethod(Class<?> type, String name) {

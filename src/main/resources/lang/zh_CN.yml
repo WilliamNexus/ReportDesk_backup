@@ -789,6 +789,7 @@ gui:
       config-editor: '在线修改 config.yml 的开关、备份与输入限制。'
       web-api: '浏览器管理后台的开关、端口、会话与实时推送设置。'
       metrics: 'bStats 匿名遥测的开关与插件 ID（不含玩家名、IP 或举报内容）。'
+      update-check: '开服自动检查更新的开关、版本信息来源、超时与管理员提醒。'
       smart-priority: '可选的智能评分：按多维度给举报打分、提升优先级并过滤垃圾举报。'
     config-label:
       language-detection:
@@ -981,6 +982,11 @@ gui:
       metrics:
         enabled: '启用 bStats 遥测'
         service-id: 'bStats 插件 ID'
+      update-check:
+        enabled: '启用开服检查更新'
+        endpoint: '版本信息来源地址'
+        timeout-seconds: '检查超时（秒）'
+        notify-admins: '进服提醒管理员'
       smart-priority:
         enabled: '启用智能优先级'
         weights:
@@ -1185,6 +1191,11 @@ gui:
       metrics:
         enabled: '是否向 bStats 发送匿名汇总数据。关闭后不创建客户端、不产生网络请求。'
         service-id: 'bStats 插件 ID；在 bstats.org 注册插件后获得。0 表示尚未注册，此时不上报。'
+      update-check:
+        enabled: '每次开服在后台线程访问一次版本来源地址并比较版本；关闭后不产生任何网络请求。'
+        endpoint: '版本信息来源，需为 http/https 绝对地址。支持 GitHub Release 接口，或返回 JSON（含 version 字段）/ 纯文本版本号的地址。'
+        timeout-seconds: '单次请求超时（秒），超时只影响后台线程，不影响服务器启动。'
+        notify-admins: '发现新版本后，拥有 reportdesk.admin 权限的玩家进服时在聊天栏提醒一次。'
       smart-priority:
         enabled: '启用智能优先级评分层。关闭时提交流程不做任何额外计算。'
         weights:
@@ -1312,6 +1323,7 @@ gui:
       config-editor: '配置编辑器'
       web-api: '网页管理后台'
       metrics: 'bStats 遥测'
+      update-check: '检查更新'
       general: '基础设置'
       storage: '存储'
       limits: '限制与冷却'
@@ -1368,6 +1380,7 @@ admin:
   help-export: '<gray>/reports export <dark_gray>- <gray>导出 CSV'
   help-audit: '<gray>/reports audit [页码] <dark_gray>- <gray>查看审计日志'
   help-reload: '<gray>/reports reload <dark_gray>- <gray>重载配置'
+  help-update: '<gray>/reports update <dark_gray>- <gray>检查插件更新'
   help-config: '<gray>/reports config <list|get|set|reset> [键] [值...] <dark_gray>- <gray>在线查看与修改配置'
   help-menu: '<gray>/reports menu <dark_gray>- <gray>打开管理员图形界面'
   watch-added: '<green>已关注 <white>%target%</white>，该玩家被举报时会提醒你。'
@@ -2016,3 +2029,10 @@ web:
   "回复举报人（最长": "回复举报人（最长"
   "回复过长": "回复过长"
 # End of web admin console strings.
+
+# Update check messages (/reports update and the administrator join notice).
+update:
+  available: '<yellow>ReportDesk 有新版本可用：<white>%latest%</white>（当前 <white>%current%</white>）<gray>，下载：<white>%url%</white>'
+  up-to-date: '<green>ReportDesk 已是最新版本（<white>%current%</white>）。'
+  checking: '<gray>正在检查 ReportDesk 更新…'
+  check-failed: '<red>检查更新失败：<white>%reason%</white>'

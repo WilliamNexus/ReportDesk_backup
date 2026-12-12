@@ -1311,6 +1311,7 @@ admin:
   help-export: '<gray>/reports export <dark_gray>- <gray>Экспорт в CSV'
   help-audit: '<gray>/reports audit [страница] <dark_gray>- <gray>Читать журнал аудита'
   help-reload: '<gray>/reports reload <dark_gray>- <gray>Перезагрузить плагин'
+  help-update: '<gray>/reports update <dark_gray>- <gray>Проверить обновления плагина'
   help-config: '<gray>/reports config <list|get|set|reset> [ключ] [значение...] <dark_gray>- <gray>Просмотр и правка конфига'
   help-menu: '<gray>/reports menu <dark_gray>- <gray>Открыть пульт'
   watch-added: '<green>Теперь вы наблюдаете за <white>%target%</white>. Жалобы на него будут приходить к вам.'
@@ -1959,3 +1960,10 @@ web:
   "回复举报人（最长": "Ответить жалобщику (макс."
   "回复过长": "Ответ слишком длинный"
 # End of web admin console strings.
+
+# Update check messages (/reports update and the administrator join notice).
+update:
+  available: '<yellow>Доступна новая версия ReportDesk: <white>%latest%</white> (сейчас <white>%current%</white>).<gray> Скачать: <white>%url%</white>'
+  up-to-date: '<green>ReportDesk обновлён до последней версии (<white>%current%</white>).'
+  checking: '<gray>Проверка обновлений ReportDesk ...'
+  check-failed: '<red>Не удалось проверить обновления: <white>%reason%</white>'

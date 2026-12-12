@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -20,17 +21,28 @@ package com.reportdesk.listener;
 
 import com.reportdesk.ReportDeskPlugin;
 import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * Drops per-player in-memory state when a player leaves. This is a base listener: it does not touch
- * storage and is not a high-frequency event.
+ * Drops per-player in-memory state when a player leaves, and keeps the cached client language in
+ * sync with the client. This is a base listener: it does not touch storage and is not a
+ * high-frequency event.
  */
 public final class PlayerSessionListener implements Listener {
+
+  /**
+   * How long after join the client language is re-read once. The client-information packet that
+   * carries the locale can be processed just after {@link PlayerJoinEvent} on some cores, so the
+   * join-time read alone may still see the default value.
+   */
+  private static final long LOCALE_RECHECK_TICKS = 40L;
 
   private final ReportDeskPlugin plugin;
 
@@ -42,17 +54,49 @@ public final class PlayerSessionListener implements Listener {
   @EventHandler(priority = EventPriority.MONITOR)
   public void onJoin(PlayerJoinEvent event) {
 
-    plugin.offlineNotices().flush(event.getPlayer());
+    Player player = event.getPlayer();
 
-    // Resolve this player's client language once on join (best-effort, cached for the session).
-    // The reflective probes never throw; when the language is unsupported or undetectable nothing
-    // is cached and the player falls back to the server default language.
+    plugin.offlineNotices().flush(player);
+
     if (plugin.config().languageSettings().perPlayerEnabled()) {
 
-      plugin
-          .playerLanguage()
-          .resolve(event.getPlayer(), plugin.config().languageSettings().detectJava());
+      // Resolve this player's client language on join (best-effort, cached for the session). The
+      // probes never throw; when the language is unsupported or undetectable nothing is cached
+      // and the player falls back to the server default language.
+      resolveLanguage(player);
+
+      // Re-read shortly after join: see LOCALE_RECHECK_TICKS.
+      Bukkit.getScheduler()
+          .runTaskLater(
+              plugin,
+              () -> {
+                if (player.isOnline() && plugin.config().languageSettings().perPlayerEnabled()) {
+
+                  resolveLanguage(player);
+                }
+              },
+              LOCALE_RECHECK_TICKS);
     }
+
+    // After the language is resolved, so the notice is rendered in the player's own language.
+    // Tells an administrator once per session when a newer plugin version was found at startup.
+    plugin.updates().notifyOnJoin(player);
+  }
+
+  /**
+   * Fires when the client reports a new locale — on join once the client-information packet has
+   * been processed, and again whenever the player changes the language in their client options.
+   * Re-resolving here keeps the cached language correct for the rest of the session.
+   */
+  @EventHandler(priority = EventPriority.MONITOR)
+  public void onLocaleChange(PlayerLocaleChangeEvent event) {
+
+    if (!plugin.config().languageSettings().perPlayerEnabled()) {
+
+      return;
+    }
+
+    resolveLanguage(event.getPlayer());
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -67,5 +111,12 @@ public final class PlayerSessionListener implements Listener {
     plugin.gui().forget(playerId);
 
     plugin.playerLanguage().clear(playerId);
+
+    plugin.updates().forget(playerId);
+  }
+
+  private void resolveLanguage(Player player) {
+
+    plugin.playerLanguage().resolve(player, plugin.config().languageSettings().detectJava());
   }
 }

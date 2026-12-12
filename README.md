@@ -162,4 +162,4 @@ public class ReportDeskHook implements Listener {
 
 ## 许可
 
-本项目采用 [GNU General Public License v3.0](LICENSE)（GPL-3.0-or-later）许可。任何修改版必须同样以 GPLv3 发布，并随二进制提供完整源码。
+本项目采用 [GNU General Public License v3.0](LICENSE) 许可，**仅限第 3 版**（`GPL-3.0-only`，SPDX 标识见各源文件头）。许可证不提供「或任何更高版本」的选项：任何修改版必须以 GPLv3 发布，并随二进制提供完整源码。

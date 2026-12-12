@@ -1311,6 +1311,7 @@ admin:
   help-export: '<gray>/reports export <dark_gray>- <gray>CSV 내보내기'
   help-audit: '<gray>/reports audit [페이지] <dark_gray>- <gray>감사 로그 보기'
   help-reload: '<gray>/reports reload <dark_gray>- <gray>플러그인 다시 로드'
+  help-update: '<gray>/reports update <dark_gray>- <gray>플러그인 업데이트 확인'
   help-config: '<gray>/reports config <list|get|set|reset> [키] [값...] <dark_gray>- <gray>게임 내 설정 확인 및 편집'
   help-menu: '<gray>/reports menu <dark_gray>- <gray>관리 GUI 열기'
   watch-added: '<green>이제 <white>%target%</white>을(를) 감시합니다. 신고되면 알림을 받습니다.'
@@ -1959,3 +1960,10 @@ web:
   "回复举报人（最长": "신고자에게 답글 (최대"
   "回复过长": "답글이 너무 깁니다"
 # End of web admin console strings.
+
+# Update check messages (/reports update and the administrator join notice).
+update:
+  available: '<yellow>ReportDesk <white>%latest%</white> 버전을 사용할 수 있습니다 (현재 <white>%current%</white>).<gray> 다운로드: <white>%url%</white>'
+  up-to-date: '<green>ReportDesk 는 최신 버전입니다 (<white>%current%</white>).'
+  checking: '<gray>ReportDesk 업데이트를 확인하는 중 ...'
+  check-failed: '<red>업데이트 확인 실패: <white>%reason%</white>'

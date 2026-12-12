@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -50,7 +51,8 @@ public record PluginConfig(
     Language languageSettings,
     PostProcess postProcess,
     com.reportdesk.web.WebApiConfig webApi,
-    Metrics metrics) {
+    Metrics metrics,
+    UpdateCheck updateCheck) {
 
   public PluginConfig {
 
@@ -73,6 +75,8 @@ public record PluginConfig(
     webApi = webApi == null ? com.reportdesk.web.WebApiConfig.disabled() : webApi;
 
     metrics = metrics == null ? Metrics.disabled() : metrics;
+
+    updateCheck = updateCheck == null ? UpdateCheck.defaults() : updateCheck;
   }
 
   /** Convenience accessor for the optional browser console settings. */
@@ -546,6 +550,51 @@ public record PluginConfig(
     public boolean active() {
 
       return enabled && serviceId > 0;
+    }
+  }
+
+  /**
+   * Startup update check.
+   *
+   * <p>On every server start the plugin fetches one small document from {@code endpoint} on a
+   * background thread and compares the version it advertises with the running build. Nothing is
+   * ever downloaded or installed: the result is a console notice, an optional one-time in-game
+   * notice for administrators, and the output of {@code /reports update}.
+   *
+   * <p>The endpoint accepts either a GitHub release document ({@code tag_name} / {@code html_url},
+   * the default) or any JSON/plain-text document that exposes a {@code version} field.
+   *
+   * @param enabled master switch; {@code false} performs no network request at all
+   * @param endpoint absolute {@code http(s)} URL polled once per start
+   * @param timeoutSeconds per-request timeout, clamped to a sane range
+   * @param notifyAdmins whether administrators are told about a found update when they join
+   */
+  public record UpdateCheck(boolean enabled, String endpoint, int timeoutSeconds, boolean notifyAdmins) {
+
+    /** Default release document: the project's GitHub "latest release" endpoint. */
+    public static final String DEFAULT_ENDPOINT =
+        "https://api.github.com/repos/WilliamNexus/ReportDesk/releases/latest";
+
+    /** Default per-request timeout in seconds. */
+    public static final int DEFAULT_TIMEOUT_SECONDS = 5;
+
+    public UpdateCheck {
+
+      endpoint = endpoint == null ? "" : endpoint.trim();
+
+      timeoutSeconds = Math.max(1, Math.min(60, timeoutSeconds));
+    }
+
+    /** Settings used when the {@code update-check} section is missing from config.yml. */
+    public static UpdateCheck defaults() {
+
+      return new UpdateCheck(true, DEFAULT_ENDPOINT, DEFAULT_TIMEOUT_SECONDS, true);
+    }
+
+    /** True only when the check is switched on and a usable endpoint is configured. */
+    public boolean active() {
+
+      return enabled && !endpoint.isBlank();
     }
   }
 

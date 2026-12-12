@@ -658,6 +658,83 @@ ReportDesk (unreleased 1.3.0, continued) adds the smart-priority retrospective f
 
 ReportDesk (unreleased 1.3.0) adds multi-admin collaboration from ROADMAP P1#4: `/reports assign <id> <admin>` hands an unclaimed report to a specific online admin (idempotent when the target already holds the claim) and `/reports transfer <id> <admin>` moves a claim between admins while preserving the original claim timestamp so the SLA timeline is not reset. The assigned admin gets a dedicated ping (muted for admins without the staff permission, off via `notifications.assign-notify-enabled`), and the statistics panel gains a per-capita handling metric in both the `/reports stats` command and the admin GUI. A new `reportdesk.admin.assign` permission node, async audit entries and the existing admin cooldown gate the new actions. All 13 new message keys ship in all 12 bundled languages, with full unit-test coverage of the pure assignment rules.
 
+### 新增：开服自动检查更新（新增，2026-12-12）
+
+ReportDesk 1.3.0（未发布）新增开服自动检查更新系统：每次开服在独立后台守护线程上向 `update-check.endpoint` 发起一次带超时的轻量 GET，从 GitHub Release 文档或通用 JSON / 纯文本响应中解析版本号，与插件描述符版本比较，并仅通过控制台提示、管理员进服一次性提醒和 `/reports update` 手动复查呈现结果。检查不会下载、安装或执行任何文件，主线程不参与网络 IO；关闭开关后不创建 HTTP 客户端、不产生任何请求。新增的 `update-check` 配置段具备地址格式校验、超时钳制与旧配置自动补齐，四个键均可在游戏内配置编辑器修改，五种提示文案覆盖全部 12 种内置语言。
+
+ReportDesk 1.3.0 (unreleased) adds a startup update checker. On every server start it performs one bounded GET on a dedicated daemon thread against `update-check.endpoint`, reads the version from a GitHub Release document or a generic JSON/plain-text response, compares it with the plugin descriptor version and reports the result only through the console, a one-time administrator join notice and the new `/reports update` command. Nothing is downloaded, installed or executed, no network IO touches the main thread, and with the switch off no HTTP client is created and no request is made. The new `update-check` section validates endpoints, clamps timeouts and is back-filled for existing configs; all four keys are editable in the in-game config editor and five new messages ship in all 12 bundled languages.
+
+**新增**
+- 新增 `UpdateService`：开服自动检查、异步 HTTP、状态缓存、控制台横幅提示、管理员进服提醒与手动复查。
+- 新增 `VersionComparator`：可独立测试的版本比较，支持 `v` 前缀、段数差异（`1.3` 等于 `1.3.0`）与预发布后缀。
+- 新增 `/reports update` 子命令及帮助与补全条目，使用 `reportdesk.admin` 权限。
+- 新增 `PluginConfig.UpdateCheck` 记录类型与 `update-check` 配置段。
+
+**优化**
+- 启动检查在任何注册监听器之前构造服务，检查请求在插件全部就绪后才发起，网络不通不影响开服。
+- 旧 `config.yml` 启动时自动补齐缺失的 `web-api.*` 与 `update-check.*` 键，且按正确类型写入。
+- `/reports reload` 仅在配置确实变化时重新检查，避免重复刷新导致的接口轮询。
+
+**修复**
+- 无法解析的响应体（HTML 错误页、JSON 数组、空文档）不再被误判为新版本。
+- 请求失败、404、超时统一降级为一条信息日志与 `FAILED` 状态，不抛出异常、不中断启动。
+
+**配置**
+- 新增 `update-check.enabled`（默认 `true`）、`update-check.endpoint`（GitHub 最新 Release 接口）、`update-check.timeout-seconds`（默认 `5`，范围 1-60）与 `update-check.notify-admins`（默认 `true`）。
+- 非 `http/https` 绝对地址被拒绝并关闭检查，杜绝误配导致的异常请求。
+
+**安全**
+- 只发起一次只读 GET，不下载、不落盘、不执行远端内容；请求头带 User-Agent 与 Accept。
+- HTTP 客户端绑定守护线程并设置硬超时，HTTP 回调中的聊天回复调度回主线程。
+- 管理员提醒每个会话只发一次，且要求 `reportdesk.admin` 权限。
+
+**测试**
+- 新增 `VersionComparatorTest`、`UpdateServiceTest`、`UpdateCheckConfigTest`，覆盖版本比较、响应解析与配置校验。
+- `./gradlew test build` 通过，406 项测试全部通过。
+
+---
+
+### 修复：按玩家客户端语言自动切换未生效（修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复按玩家客户端语言自动切换失效的问题：原实现只通过反射读取服务端连接对象上的 `locale` / `language` 字段，而该字段在现代 Minecraft 服务端版本中位于玩家句柄的 `clientInformation` 记录中、名称随版本变化，导致探测始终返回空值并回退到服务器默认语言（例如客户端已切换为英语仍显示中文）。现在优先使用稳定的 Bukkit API `Player#getLocale()`，仅在 API 返回空值时回退到覆盖新旧字段布局的反射探测；同时监听 `PlayerLocaleChangeEvent` 并在进服后复检一次，客户端中途切换语言也会立即生效。检测到不受支持的语言时会清除旧缓存，避免继续使用过期语言。
+
+ReportDesk 1.3.0 (unreleased) fixes per-player client language detection, which previously never took effect on modern server cores. The old code only read `locale` / `language` reflectively from the connection object, but current Minecraft builds keep that value on the player handle's `clientInformation` record under version-dependent names, so detection always returned nothing and every player saw the server default language — for example an English client still received Chinese messages. Detection now prefers the stable Bukkit API `Player#getLocale()` and falls back to a reflective probe covering both old and new field layouts only when the API returns nothing. A `PlayerLocaleChangeEvent` listener and a short post-join recheck make mid-session language changes take effect immediately, and an unsupported new language clears the stale cache instead of keeping the previous one.
+
+**修复**
+- Java 客户端语言优先通过 `Player#getLocale()` 获取，彻底避开随版本变化的内部字段名。
+- 反射兜底同时覆盖 `clientInformation.language()`、玩家句柄字段与旧版连接字段。
+- 客户端语言包到达晚于 `PlayerJoinEvent` 时，进服 2 秒后复检一次并纠正缓存。
+- 玩家在客户端选项中途更换语言时，通过 `PlayerLocaleChangeEvent` 立即重新解析。
+- 客户端语言不受支持时清除缓存，回退到服务器默认语言而非保留旧语言。
+
+**优化**
+- 语言检测开关关闭时监听器直接返回，不执行任何解析或缓存操作。
+- 全链路仍为纯内存读写，探测失败安全降级，不在主线程做文件 IO。
+
+**测试**
+- 沿用 `PlayerLanguageResolverTest` 的纯函数映射测试；`./gradlew test build` 全绿。
+
+---
+
+### 更新：许可证固定为 GPL-3.0-only 并同步描述符版本（更新，2026-12-12）
+
+ReportDesk 1.3.0（未发布）将项目许可证明确固定为 `GPL-3.0-only`，不再提供「或任何更高版本」的授权选项。全部 163 个 Java 源文件头加入 SPDX 标识 `SPDX-License-Identifier: GPL-3.0-only`，并把授权条款改为仅 GNU GPL 第 3 版；README 的许可证说明同步更新，LICENSE 文件本身保留 GPLv3 原文不作改动。同时把 `build.gradle.kts`、`paper-plugin.yml` 与 `plugin.yml` 的版本从长期停滞的 `1.0.0` 提升到与更新日志一致的 `1.3.0`，使开服更新检查比较的是真实运行版本。
+
+ReportDesk 1.3.0 (unreleased) pins the project license to `GPL-3.0-only`, removing the "or any later version" option. All 163 Java source headers now carry `SPDX-License-Identifier: GPL-3.0-only` and state version 3 of the GNU GPL exclusively; the README license section is updated while the LICENSE file keeps the verbatim GPLv3 text. The version in `build.gradle.kts`, `paper-plugin.yml` and `plugin.yml` is raised from the stale `1.0.0` to `1.3.0` to match the changelog, so the new startup update check compares the version the server actually runs.
+
+**优化**
+- 插件描述符版本与更新日志版本对齐，更新检查不再读取过期的 `1.0.0`。
+
+**文档**
+- 163 个 Java 源文件头加入 SPDX 标识并改为 GPL-3.0-only 措辞。
+- README 许可证段落明确「仅限第 3 版」。
+
+**配置**
+- 插件描述符版本提升至 `1.3.0`，`api-version` 保持 `'1.20'` 不变。
+
+**测试**
+- `./gradlew test build` 通过，许可证变更不影响构建与 406 项测试结果。
+
 ---
 
 ## Release 1.2.0

@@ -1311,6 +1311,7 @@ admin:
   help-export: '<gray>/reports export <dark_gray>- <gray>eksport do CSV'
   help-audit: '<gray>/reports audit [strona] <dark_gray>- <gray>przeczytaj dziennik audytu'
   help-reload: '<gray>/reports reload <dark_gray>- <gray>przeładuj plugin'
+  help-update: '<gray>/reports update <dark_gray>- <gray>Sprawdź aktualizacje pluginu'
   help-config: '<gray>/reports config <list|get|set|reset> [klucz] [wartość...] <dark_gray>- <gray>przeglądaj i edytuj konfigurację w grze'
   help-menu: '<gray>/reports menu <dark_gray>- <gray>otwórz GUI zarządzania'
   watch-added: '<green>Obserwujesz teraz <white>%target%</white>. Będziesz otrzymywać powiadomienia, gdy zostanie zgłoszony.'
@@ -1959,3 +1960,10 @@ web:
   "回复举报人（最长": "Odpowiedz zgłaszającemu (max."
   "回复过长": "Odpowiedź jest za długa"
 # End of web admin console strings.
+
+# Update check messages (/reports update and the administrator join notice).
+update:
+  available: '<yellow>Dostępna jest nowa wersja ReportDesk: <white>%latest%</white> (ten serwer używa <white>%current%</white>).<gray> Pobierz: <white>%url%</white>'
+  up-to-date: '<green>ReportDesk jest aktualny (<white>%current%</white>).'
+  checking: '<gray>Sprawdzanie aktualizacji ReportDesk ...'
+  check-failed: '<red>Nie udało się sprawdzić aktualizacji: <white>%reason%</white>'

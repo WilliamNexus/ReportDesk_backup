@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -150,6 +151,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   private MetricsService metricsService;
 
+  private com.reportdesk.service.UpdateService updateService;
+
   private com.reportdesk.i18n.PlayerLanguageResolver playerLanguageResolver;
 
   /** Per-language message caches; keyed by bundled language code. Immutable, thread-safe. */
@@ -254,6 +257,10 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
     warmLanguageCache();
 
+    // Created before the listeners so a join during enable can never see a null service; the
+    // network request itself is only started once the rest of the plugin is ready.
+    updateService = new com.reportdesk.service.UpdateService(this);
+
     registerPermissions();
 
     registerCommands();
@@ -275,6 +282,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
     startWebApi();
 
     startMetrics();
+
+    startUpdateCheck();
 
     getLogger()
         .info(
@@ -302,6 +311,13 @@ public final class ReportDeskPlugin extends JavaPlugin {
       metricsService.shutdown();
 
       metricsService = null;
+    }
+
+    if (updateService != null) {
+
+      updateService.shutdown();
+
+      updateService = null;
     }
 
     cancelTasks();
@@ -356,7 +372,7 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
     saveDefaultConfig();
 
-    ensureWebApiDefaults();
+    ensureConfigDefaults();
 
     saveResourceIfMissing("lang/zh_CN.yml");
 
@@ -404,49 +420,73 @@ public final class ReportDeskPlugin extends JavaPlugin {
   }
 
   /**
-   * Existing installations keep their old config.yml, which has no {@code web-api} section. Add
-   * only the missing keys so the browser console works after an upgrade without wiping operator
-   * edits. This is the same startup file IO the plugin already does for saveDefaultConfig().
+   * Existing installations keep their old config.yml, which may predate a whole section. Add only
+   * the missing keys so upgrades work without wiping operator edits: the browser console
+   * ({@code web-api}) and the startup update check ({@code update-check}) both fall back to safe
+   * defaults when absent, but an operator can only discover a key that is actually written out.
+   * This is the same startup file IO the plugin already does for saveDefaultConfig().
    */
-  private void ensureWebApiDefaults() {
+  private void ensureConfigDefaults() {
     File file = new File(getDataFolder(), "config.yml");
     if (!file.isFile()) {
       return;
     }
 
     YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-    boolean changed = false;
 
-    String[][] defaults = {
-      {"enabled", "true"},
-      {"bind", "127.0.0.1"},
-      {"port", "8888"},
-      {"sse-enabled", "true"},
-      {"sse-heartbeat-seconds", "25"},
-      {"token-ttl-minutes", "480"},
-      {"rate-limit-per-minute", "120"},
-      {"login-limit-per-minute", "10"},
-      {"max-body-bytes", "65536"},
-      {"page-size", "20"},
-      {"snapshot-limit", "1000"},
-      {"accounts", ""}
-    };
+    boolean changed =
+        applyDefaults(
+            yaml,
+            "web-api",
+            new Object[][] {
+              {"enabled", Boolean.TRUE},
+              {"bind", "127.0.0.1"},
+              {"port", 8888},
+              {"sse-enabled", Boolean.TRUE},
+              {"sse-heartbeat-seconds", 25},
+              {"token-ttl-minutes", 480},
+              {"rate-limit-per-minute", 120},
+              {"login-limit-per-minute", 10},
+              {"max-body-bytes", 65536},
+              {"page-size", 20},
+              {"snapshot-limit", 1000},
+              {"accounts", new LinkedHashMap<String, Object>()}
+            });
 
-    for (String[] entry : defaults) {
-      String path = "web-api." + entry[0];
-      if (!yaml.isSet(path)) {
-        yaml.set(path, entry[1].isEmpty() ? new LinkedHashMap<String, Object>() : entry[1]);
-        changed = true;
-      }
-    }
+    changed |=
+        applyDefaults(
+            yaml,
+            "update-check",
+            new Object[][] {
+              {"enabled", Boolean.TRUE},
+              {"endpoint", PluginConfig.UpdateCheck.DEFAULT_ENDPOINT},
+              {"timeout-seconds", PluginConfig.UpdateCheck.DEFAULT_TIMEOUT_SECONDS},
+              {"notify-admins", Boolean.TRUE}
+            });
 
     if (changed) {
       try {
         yaml.save(file);
       } catch (IOException exception) {
-        warning("Could not add web-api defaults to config.yml: " + exception.getMessage());
+        warning("Could not add missing defaults to config.yml: " + exception.getMessage());
       }
     }
+  }
+
+  /** Writes every key of {@code defaults} that the file does not have yet. */
+  private boolean applyDefaults(
+      YamlConfiguration yaml, String section, Object[][] defaults) {
+    boolean changed = false;
+
+    for (Object[] entry : defaults) {
+      String path = section + "." + entry[0];
+      if (!yaml.isSet(path)) {
+        yaml.set(path, entry[1]);
+        changed = true;
+      }
+    }
+
+    return changed;
   }
 
   /** Creates and starts the browser console once all services are ready. */
@@ -488,6 +528,14 @@ public final class ReportDeskPlugin extends JavaPlugin {
     metricsService.start();
   }
 
+  /**
+   * Runs the startup update check. The service schedules its own background request, so this call
+   * returns immediately and the server start is never delayed by the network.
+   */
+  private void startUpdateCheck() {
+    updateService.start();
+  }
+
   /** Restarts the console after a reload; deferred so the in-flight HTTP response can finish. */
   private void refreshWebApi() {
     Bukkit.getScheduler()
@@ -502,6 +550,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   public WebApiServer webApi() {
     return webApiServer;
+  }
+
+  /** Startup update checker; never {@code null} once the plugin finished enabling. */
+  public com.reportdesk.service.UpdateService updates() {
+    return updateService;
   }
 
   /**
@@ -663,6 +716,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
       metricsService.reload();
     }
+
+    if (updateService != null) {
+
+      updateService.reload();
+    }
   }
 
   /**
@@ -718,6 +776,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
     if (metricsService != null) {
 
       metricsService.reload();
+    }
+
+    if (updateService != null) {
+
+      updateService.reload();
     }
   }
 

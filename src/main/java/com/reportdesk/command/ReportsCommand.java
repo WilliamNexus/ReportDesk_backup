@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -88,6 +89,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
           "export",
           "audit",
           "reload",
+          "update",
           "config",
           "watch",
           "unwatch",
@@ -193,6 +195,8 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       case "audit" -> audit(sender, args);
 
       case "reload" -> reload(sender);
+
+      case "update" -> checkUpdate(sender);
 
       case "config" -> config(sender, args);
 
@@ -2018,6 +2022,81 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     }
   }
 
+  /**
+   * Re-runs the startup update check on demand. The HTTP request runs on the update service's own
+   * background thread; the reply is delivered back on the main thread because the sender may be a
+   * player and the message is rendered in that player's language.
+   */
+  private void checkUpdate(CommandSender sender) {
+
+    if (!require(sender, "reportdesk.admin")) {
+
+      return;
+    }
+
+    if (!plugin.config().updateCheck().active()) {
+
+      sender.sendMessage(
+          plugin
+              .messagesFor(sender)
+              .prefixed(
+                  MessageKeys.UPDATE_CHECK_FAILED, Map.of("reason", "update-check.enabled=false")));
+
+      return;
+    }
+
+    boolean started =
+        plugin
+            .updates()
+            .checkAsync(
+                outcome ->
+                    plugin
+                        .taskScheduler()
+                        .mainTask(
+                            () -> {
+                              Messages messages = plugin.messagesFor(sender);
+
+                              switch (outcome.status()) {
+                                case OUTDATED ->
+                                    sender.sendMessage(
+                                        messages.prefixed(
+                                            MessageKeys.UPDATE_AVAILABLE,
+                                            Map.of(
+                                                "current", outcome.currentVersion(),
+                                                "latest", String.valueOf(outcome.latestVersion()),
+                                                "url", outcome.url())));
+
+                                case UP_TO_DATE ->
+                                    sender.sendMessage(
+                                        messages.prefixed(
+                                            MessageKeys.UPDATE_UP_TO_DATE,
+                                            Map.of("current", outcome.currentVersion())));
+
+                                case FAILED ->
+                                    sender.sendMessage(
+                                        messages.prefixed(
+                                            MessageKeys.UPDATE_CHECK_FAILED,
+                                            Map.of("reason", outcome.detail())));
+
+                                default ->
+                                    sender.sendMessage(
+                                        messages.prefixed(
+                                            MessageKeys.UPDATE_CHECKING,
+                                            Map.of("current", outcome.currentVersion())));
+                              }
+                            }));
+
+    if (!started) {
+
+      sender.sendMessage(
+          plugin
+              .messagesFor(sender)
+              .prefixed(
+                  MessageKeys.UPDATE_CHECKING,
+                  Map.of("current", plugin.updates().currentVersion())));
+    }
+  }
+
   private void config(CommandSender sender, String[] args) {
 
     if (!require(sender, "reportdesk.config")) {
@@ -2330,6 +2409,7 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
             MessageKeys.ADMIN_HELP_EXPORT,
             MessageKeys.ADMIN_HELP_AUDIT,
             MessageKeys.ADMIN_HELP_RELOAD,
+            MessageKeys.ADMIN_HELP_UPDATE,
             MessageKeys.ADMIN_HELP_CONFIG,
             MessageKeys.ADMIN_HELP_MENU)) {
 

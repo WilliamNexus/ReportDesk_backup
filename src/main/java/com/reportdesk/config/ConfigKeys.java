@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -345,7 +346,11 @@ public final class ConfigKeys {
           intKey("web-api.page-size", config -> config.webApi().pageSize()),
           intKey("web-api.snapshot-limit", config -> config.webApi().snapshotLimit()),
           bool("metrics.enabled", config -> config.metrics().enabled()),
-          intKey("metrics.service-id", config -> config.metrics().serviceId()));
+          intKey("metrics.service-id", config -> config.metrics().serviceId()),
+          bool("update-check.enabled", config -> config.updateCheck().enabled()),
+          string("update-check.endpoint", config -> config.updateCheck().endpoint()),
+          intKey("update-check.timeout-seconds", config -> config.updateCheck().timeoutSeconds()),
+          bool("update-check.notify-admins", config -> config.updateCheck().notifyAdmins()));
 
   private ConfigKeys() {}
 

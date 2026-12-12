@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -120,6 +121,8 @@ public final class ConfigLoader {
     ConfigSource webApi = root.section("web-api");
 
     ConfigSource metrics = root.section("metrics");
+
+    ConfigSource updateCheck = root.section("update-check");
 
     ConfigSource smartRoot = root.section("smart-priority");
 
@@ -425,6 +428,8 @@ public final class ConfigLoader {
         new PluginConfig.Metrics(
             bool(metrics, "enabled", true), integer(metrics, "service-id", 0, 0, 1_000_000));
 
+    PluginConfig.UpdateCheck updateCheckSettings = readUpdateCheck(updateCheck);
+
     return new PluginConfig(
         serverName,
         language,
@@ -445,7 +450,63 @@ public final class ConfigLoader {
         languageSettings,
         postProcessSettings,
         webApiSettings,
-        metricsSettings);
+        metricsSettings,
+        updateCheckSettings);
+  }
+
+  /**
+   * Reads the startup update-check section. An endpoint that is not an absolute {@code http(s)}
+   * URL is rejected (the check then stays disabled) instead of being handed to the HTTP client,
+   * so a typo can never turn into a request to an unintended scheme.
+   */
+  private PluginConfig.UpdateCheck readUpdateCheck(ConfigSource section) {
+    boolean enabled = bool(section, "enabled", true);
+
+    int timeout =
+        integer(
+            section,
+            "timeout-seconds",
+            PluginConfig.UpdateCheck.DEFAULT_TIMEOUT_SECONDS,
+            1,
+            60);
+
+    boolean notifyAdmins = bool(section, "notify-admins", true);
+
+    String endpoint =
+        string(section, "endpoint", PluginConfig.UpdateCheck.DEFAULT_ENDPOINT).trim();
+
+    if (endpoint.isEmpty()) {
+      return new PluginConfig.UpdateCheck(enabled, "", timeout, notifyAdmins);
+    }
+
+    if (!validHttpEndpoint(endpoint)) {
+      warn(
+          "update-check.endpoint '"
+              + endpoint
+              + "' is not an absolute http(s) URL; the update check stays disabled");
+      return new PluginConfig.UpdateCheck(false, "", timeout, notifyAdmins);
+    }
+
+    return new PluginConfig.UpdateCheck(enabled, endpoint, timeout, notifyAdmins);
+  }
+
+  private boolean validHttpEndpoint(String value) {
+    try {
+      java.net.URI uri = java.net.URI.create(value);
+
+      String scheme = uri.getScheme();
+
+      if (scheme == null || uri.getHost() == null || uri.getHost().isBlank()) {
+        return false;
+      }
+
+      String normalized = scheme.toLowerCase(Locale.ROOT);
+
+      return normalized.equals("http") || normalized.equals("https");
+
+    } catch (IllegalArgumentException exception) {
+      return false;
+    }
   }
 
   /**

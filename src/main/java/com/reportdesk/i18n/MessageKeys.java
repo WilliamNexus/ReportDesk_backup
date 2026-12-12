@@ -2,10 +2,11 @@
  * ReportDesk - Enterprise-grade player reporting and evidence system.
  * Copyright (C) 2026 William
  *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published
- * by the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * by the Free Software Foundation, version 3 of the License.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -1233,6 +1234,16 @@ public final class MessageKeys {
   public static final String ADMIN_HELP_CONFIG = "admin.help-config";
 
   public static final String ADMIN_HELP_MENU = "admin.help-menu";
+
+  public static final String ADMIN_HELP_UPDATE = "admin.help-update";
+
+  public static final String UPDATE_AVAILABLE = "update.available";
+
+  public static final String UPDATE_UP_TO_DATE = "update.up-to-date";
+
+  public static final String UPDATE_CHECKING = "update.checking";
+
+  public static final String UPDATE_CHECK_FAILED = "update.check-failed";
 
   public static final String CONFIG_LIST_HEADER = "config.list-header";
 
