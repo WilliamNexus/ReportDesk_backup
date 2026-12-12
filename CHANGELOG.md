@@ -11,6 +11,31 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：Web 控制台 purge 阻塞主线程、冷却/限流 map 无界增长、控制台共享冷却键、Bedrock 结案 NPE 与玩家回复复用管理冷却（缺陷修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复代码审查发现的五项缺陷。其一，网页控制台的 `/api/maintenance/purge` 端点过去在主线程内 `.join()` 等待清理任务的磁盘删除完成，`callOnMain` 的 15 秒上限会让主线程一直阻塞到 evidence/audit 文件删除结束，违反「主线程禁止阻塞式存储调用」的红线；现在改为由 HTTP 工作线程等待该异步 future（30 秒硬超时），主线程零阻塞，文件 IO 仍全部发生在专用存储线程。其二，`/report` 的 `lastUse` / `lastReply`、`/reports` 的 `lastUse` 与 `AutoDetectService` 的 `cooldownUntil` 四张 `ConcurrentHashMap` 过去只在玩家执行时写入、从不清理，长期运行的服务器上随历史玩家 UUID 无界增长；现在玩家退出时由 `PlayerSessionListener.onQuit` 统一调用新增的 `forget(UUID)` 清理。其三，`/reports` 命令对非玩家发送者（控制台、远程控制台、自动化脚本）一律落到固定的 `ZERO_UUID` 冷却键，使所有控制台操作共用同一个 300 毫秒冷却计时器；现在非玩家发送者直接放行，冷却仅约束玩家侧防刷。其四，Bedrock 结案表单回调 `openAdminVerdictForm` 里的 `note.trim()` 没有 null 防御，一旦上游 bridge 传入 null 即抛 NPE；现在改为 `note == null ? "" : note.trim()`，与 `ReportService.close` 的 null 防御保持一致。其五，玩家历史页回复的冷却过去复用了管理端的 `lastAdminAction` 时间戳表，导致某玩家的管理 GUI 操作会误伤其作为举报者的回复冷却；现在为玩家回复引入独立的 `lastPlayerReply` 表，并在 `GuiService.forget` 中同步清理。
+
+ReportDesk 1.3.0 (unreleased) fixes five defects found during a code review. First, the web console's `/api/maintenance/purge` endpoint used to block the main thread on a `.join()` wait for the disk deletion to finish, and `callOnMain`'s 15-second cap left the server thread blocked until the evidence/audit files were removed, violating the "no blocking storage IO on the main thread" rule; the HTTP worker now waits on the asynchronous future (30-second hard timeout) instead, keeping the main thread free while all file IO stays on the dedicated storage thread. Second, the `lastUse` / `lastReply` maps in `/report`, the `lastUse` map in `/reports` and `AutoDetectService`'s `cooldownUntil` were written on every use but never cleaned up, so they grew without bound on long-running servers; `PlayerSessionListener.onQuit` now calls new `forget(UUID)` methods to drop them on quit. Third, `/reports` routed every non-player sender (console, remote console, automation) into a single fixed `ZERO_UUID` cooldown bucket, so all console actions shared one 300 ms timer; non-player senders now pass straight through, with the cooldown applying only to the player-side flood guard. Fourth, the Bedrock verdict-form callback `openAdminVerdictForm` called `note.trim()` without a null guard, so a null passed up from the bridge would throw an NPE; it now normalizes to `note == null ? "" : note.trim()`, matching the null defense in `ReportService.close`. Fifth, the player history reply cooldown previously reused the admin-side `lastAdminAction` timestamp map, so a player's admin GUI action could wrongly block that same player's reporter-side reply; a dedicated `lastPlayerReply` map is introduced and cleaned up in `GuiService.forget`.
+
+**修复**
+- `WebApiServer` `/api/maintenance/purge`：不再在主线程 `callOnMain` 内 `.join()` 等待磁盘清理；改由 HTTP 工作线程对 `purgeOlderThan(...)` 的 future 做 30 秒 `.get()` 等待，主线程零阻塞，失败返回 500 并写一条告警，审计与广播沿用原逻辑。
+- 退出清理无界 map：`ReportCommand.forget` / `ReportsCommand.forget` / `AutoDetectService.forget` 各新增按玩家 UUID 删除冷却状态；`ReportDeskPlugin` 将两条命令实例提升为字段并暴露 `reportCommand()` / `reportsCommand()` 访问器；`PlayerSessionListener.onQuit` 统一接线调用。
+- `ReportsCommand.allowAction`：非玩家发送者（控制台/自动化）直接放行，不再落到固定 `ZERO_UUID` 共享冷却桶；玩家侧按各自 UUID 限流的语义不变。
+- `BedrockFormService.openAdminVerdictForm`：结案回调的 `note` 加 null 防御（`note == null ? "" : note.trim()`），消除上游传 null 时的 NPE。
+- `GuiService.allowPlayerReply`：玩家历史页回复改用独立的 `lastPlayerReply` 冷却表，不再复用管理端 `lastAdminAction`；`GuiService.forget` 同步清理新表。
+
+**优化**
+- Web 控制台 purge 的阻塞等待从主线程移到 HTTP 工作线程，与同端点 `/api/maintenance/backup` 的非阻塞语义对齐，消除主线程被存储 IO 拖住的唯一残留路径。
+
+**测试**
+- `./gradlew test build` 全绿（432 项测试 0 失败）；本次五处改动均保持既有方法签名与默认行为，非玩家/控制台/纯 Java 核心的行为不产生回归。
+
+**配置**
+- 未新增或修改配置项；冷却时长沿用 `security.admin-cooldown-millis` 与 `limits.command-cooldown-millis`，purge 等待上限 30 秒为端点内部超时而非业务阈值。
+
+**安全**
+- 未放宽任何权限或输入校验；控制台放行仅移除对可信非玩家发送者的误伤，玩家防刷限流、管理权限、审计与异步红线均不变。
+
 ### 修复：在线配置 GUI 分类顺序每次启动都随机变化（2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了游戏内在线配置的分类总览每次重启后顺序都像随机打乱的问题。`ConfigKeys` 在建立「分类 → 配置项」索引时使用了 `Map.copyOf`，而 JDK 的不可变 Map 实现会对键做加盐哈希，导致迭代顺序在每次 JVM 启动时都不同；在线配置页面直接展示该 Map 的 keySet，因此 18 个分类的排列与图标位置每次开服都会变化。本次改为基于 `LinkedHashMap` 的不可变视图，分类严格按配置键注册顺序显示且跨重启保持一致。同时为此前没有专属图标的 7 个分类补充了独立材质，避免多个分类同时显示相同的纸张图标造成杂乱观感。

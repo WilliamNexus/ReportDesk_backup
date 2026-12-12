@@ -104,6 +104,17 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
     this.plugin = plugin;
   }
 
+  /** Drops the per-sender cooldown state when the player leaves; called from the quit listener. */
+  public void forget(UUID playerId) {
+
+    if (playerId == null) {
+
+      return;
+    }
+
+    lastUse.remove(playerId);
+  }
+
   @Override
   public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
@@ -2482,7 +2493,14 @@ public final class ReportsCommand implements CommandExecutor, TabCompleter {
       return true;
     }
 
-    UUID key = sender instanceof Player player ? player.getUniqueId() : new UUID(0L, 0L);
+    // Non-player senders (the console, remote console, automation) are trusted, not flood-prone:
+    // they share no per-player cooldown bucket, so the fixed zero-UUID fallback is skipped.
+    if (!(sender instanceof Player player)) {
+
+      return true;
+    }
+
+    UUID key = player.getUniqueId();
 
     long now = System.currentTimeMillis();
 

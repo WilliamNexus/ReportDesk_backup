@@ -1272,17 +1272,20 @@ public final class WebApiServer {
       int days = body.has("days") && body.get("days").isJsonPrimitive()
           ? body.get("days").getAsInt()
           : plugin.config().reports().retentionDays();
-      int purged =
-          callOnMain(
-              () -> {
-                var outcome = plugin.maintenance().purgeOlderThan(Math.max(0, days)).join();
-                plugin.auditActor(
-                    "WEB_PURGE",
-                    session.username(),
-                    0L,
-                    "days=" + days + " removed=" + outcome.purgedReports());
-                return outcome.purgedReports();
-              });
+      // The purge runs fully asynchronous: the repository mutations are thread-safe and the
+      // file work happens on the storage executors. Waiting on the future from this HTTP
+      // worker (never from the main thread) keeps the server thread free of blocking IO.
+      int purged;
+      try {
+        var outcome =
+            plugin.maintenance().purgeOlderThan(Math.max(0, days)).get(30, TimeUnit.SECONDS);
+        purged = outcome.purgedReports();
+      } catch (Exception exception) {
+        plugin.warning("[web-api] purge failed: " + exception.getMessage());
+        sendJson(exchange, 500, Map.of("error", "purge_failed"));
+        return;
+      }
+      plugin.auditActor("WEB_PURGE", session.username(), 0L, "days=" + days + " removed=" + purged);
       broadcast("reports", "{}");
       sendJson(exchange, 200, Map.of("purged", purged));
       return;

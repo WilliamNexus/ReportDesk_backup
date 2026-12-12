@@ -159,6 +159,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   private com.reportdesk.i18n.PlayerLanguageResolver playerLanguageResolver;
 
+  /** Command instances kept as fields so the quit listener can drop their per-player state. */
+  private com.reportdesk.command.ReportCommand reportCommand;
+
+  private com.reportdesk.command.ReportsCommand reportsCommand;
+
   /** Per-language message caches; keyed by bundled language code. Immutable, thread-safe. */
   private final java.util.concurrent.ConcurrentHashMap<String, Messages> languageCache =
       new java.util.concurrent.ConcurrentHashMap<>();
@@ -883,9 +888,13 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   private void registerCommands() {
 
-    ReportCommand reportCommand = new ReportCommand(this);
+    this.reportCommand = new ReportCommand(this);
 
-    ReportsCommand reportsCommand = new ReportsCommand(this);
+    this.reportsCommand = new ReportsCommand(this);
+
+    ReportCommand reportCommand = this.reportCommand;
+
+    ReportsCommand reportsCommand = this.reportsCommand;
 
     com.reportdesk.command.CommandRegistrar.register(
         this,
@@ -1209,6 +1218,18 @@ public final class ReportDeskPlugin extends JavaPlugin {
   public com.reportdesk.i18n.PlayerLanguageResolver playerLanguage() {
 
     return playerLanguageResolver;
+  }
+
+  /** The /report command instance, kept accessible so the quit listener can drop its per-player state. */
+  public com.reportdesk.command.ReportCommand reportCommand() {
+
+    return reportCommand;
+  }
+
+  /** The /reports command instance, kept accessible so the quit listener can drop its per-player state. */
+  public com.reportdesk.command.ReportsCommand reportsCommand() {
+
+    return reportsCommand;
   }
 
   public InputValidator validator() {

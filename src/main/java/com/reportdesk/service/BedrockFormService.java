@@ -727,9 +727,11 @@ public final class BedrockFormService {
                       Report latest =
                           plugin.repository().get(report.id()).orElse(report);
 
+                      String safeNote = note == null ? "" : note.trim();
+
                       var result =
                           plugin.reportService()
-                              .close(latest, verdicts[verdictIdx], current, note.trim());
+                              .close(latest, verdicts[verdictIdx], current, safeNote);
 
                       current.sendMessage(
                           plugin.messagesFor(current)

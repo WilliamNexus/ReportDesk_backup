@@ -176,4 +176,13 @@ public final class AutoDetectService {
 
     cooldownUntil.clear();
   }
+
+  /** Drops the detection cooldown for one player when they leave; called from the quit listener. */
+  public void forget(UUID playerId) {
+
+    if (playerId != null) {
+
+      cooldownUntil.remove(playerId);
+    }
+  }
 }

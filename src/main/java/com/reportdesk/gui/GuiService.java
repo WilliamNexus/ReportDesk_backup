@@ -305,6 +305,10 @@ public final class GuiService {
 
   private final Map<UUID, Long> lastAdminAction = new ConcurrentHashMap<>();
 
+  /** Per-player reply cooldown, separate from the admin action map so a player's history reply
+   * cannot be blocked by their own (or anyone's) admin GUI action timestamps. */
+  private final Map<UUID, Long> lastPlayerReply = new ConcurrentHashMap<>();
+
   /** Live config instance the frame materials were last resolved from; a change triggers re-resolution. */
   private PluginConfig frameConfig;
 
@@ -376,6 +380,8 @@ public final class GuiService {
     chatReviews.remove(playerId);
 
     lastAdminAction.remove(playerId);
+
+    lastPlayerReply.remove(playerId);
 
     adminGui.forget(playerId);
   }
@@ -5179,7 +5185,7 @@ public final class GuiService {
 
     long now = System.currentTimeMillis();
 
-    Map<UUID, Long> lastUse = lastAdminAction;
+    Map<UUID, Long> lastUse = lastPlayerReply;
 
     Long last = lastUse.get(player.getUniqueId());
 

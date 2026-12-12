@@ -125,6 +125,12 @@ public final class PlayerSessionListener implements Listener {
 
     plugin.gui().forget(playerId);
 
+    plugin.reportCommand().forget(playerId);
+
+    plugin.reportsCommand().forget(playerId);
+
+    plugin.autoDetect().forget(playerId);
+
     plugin.playerLanguage().clear(playerId);
 
     plugin.updates().forget(playerId);

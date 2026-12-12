@@ -62,6 +62,19 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
     this.plugin = plugin;
   }
 
+  /** Drops per-player cooldown state when the player leaves; called from the quit listener. */
+  public void forget(UUID playerId) {
+
+    if (playerId == null) {
+
+      return;
+    }
+
+    lastUse.remove(playerId);
+
+    lastReply.remove(playerId);
+  }
+
   @Override
   public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
