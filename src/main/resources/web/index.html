@@ -1182,44 +1182,143 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
 .switch.on::after{transform:translateX(16px);}
 
 /* 配置中心 */
-.config-wrap{display:grid;grid-template-columns:214px 1fr;gap:16px;align-items:start;}
+.config-wrap{display:grid;grid-template-columns:224px 1fr;gap:16px;align-items:start;}
+
+/* 概览统计条 */
+.cfg-overview{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:11px;margin-bottom:18px;
+}
+.cfg-stat{
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;gap:11px;
+  padding:13px 15px;border-radius:var(--r-lg);
+  background:linear-gradient(180deg,var(--surface-2),var(--surface));
+  border:1px solid var(--line);
+  transition:transform .3s var(--ease),border-color .2s,box-shadow .3s var(--ease);
+  animation:cardIn .45s var(--ease) both;
+}
+.cfg-stat:nth-child(1){animation-delay:.02s;}
+.cfg-stat:nth-child(2){animation-delay:.06s;}
+.cfg-stat:nth-child(3){animation-delay:.1s;}
+.cfg-stat:nth-child(4){animation-delay:.14s;}
+.cfg-stat:hover{transform:translateY(-2px);border-color:var(--line-2);box-shadow:var(--shadow-md);}
+.cfg-stat .cs-ico{
+  width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
+  background:var(--cs-bg,rgba(61,220,132,.12));color:var(--cs-c,var(--accent));
+}
+.cfg-stat .cs-ico svg{width:18px;height:18px;stroke-width:1.9;}
+.cfg-stat .cs-val{
+  font-size:21px;font-weight:700;letter-spacing:-.6px;line-height:1.1;color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+.cfg-stat .cs-lab{font-size:11px;color:var(--text-3);margin-top:3px;}
+.cfg-stat.stat-mod .cs-ico{--cs-bg:rgba(251,191,36,.13);--cs-c:var(--amber);}
+.cfg-stat.stat-restart .cs-ico{--cs-bg:rgba(167,139,250,.13);--cs-c:var(--violet);}
+.cfg-stat.stat-section .cs-ico{--cs-bg:rgba(96,165,250,.13);--cs-c:var(--blue);}
+
+/* 分类侧栏 */
 .cfg-sections{
   border-radius:var(--r-lg);border:1px solid var(--line);
   background:linear-gradient(180deg,var(--surface-2),var(--surface));
   padding:6px;position:sticky;top:0;
 }
 .cfg-sec{
-  display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;
+  display:flex;align-items:center;gap:9px;width:100%;padding:8px 9px;border:0;border-radius:9px;
   background:transparent;color:var(--text-2);font-size:12.5px;font-family:inherit;font-weight:500;
-  cursor:pointer;text-align:left;transition:background .14s,color .14s;
+  cursor:pointer;text-align:left;transition:background .14s,color .14s,transform .14s;
 }
 .cfg-sec:hover{background:var(--hover);color:var(--text);}
+.cfg-sec:active{transform:scale(.985);}
 .cfg-sec.active{background:var(--active-bg);color:var(--accent-text);font-weight:600;}
+.cfg-sec .sec-ico{
+  width:26px;height:26px;border-radius:7px;display:grid;place-items:center;flex-shrink:0;
+  background:var(--hover);color:var(--text-3);transition:background .14s,color .14s;
+}
+.cfg-sec .sec-ico svg{width:14px;height:14px;stroke-width:1.9;}
+.cfg-sec:hover .sec-ico{color:var(--text-2);}
+.cfg-sec.active .sec-ico{background:rgba(61,220,132,.16);color:var(--accent);}
+.cfg-sec .sec-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .cfg-sec .cnt{
-  margin-left:auto;font-size:10px;font-weight:700;min-width:18px;height:16px;padding:0 5px;
+  margin-left:auto;font-size:10px;font-weight:700;min-width:18px;height:17px;padding:0 5px;
   display:grid;place-items:center;border-radius:99px;background:var(--hover);color:var(--text-3);
+  flex-shrink:0;
 }
 .cfg-sec .cnt.mod{background:rgba(251,191,36,.16);color:var(--amber-text);}
+.cfg-sec.active .cnt:not(.mod){background:rgba(61,220,132,.16);color:var(--accent-text);}
+
+/* 工具栏增强：仅看修改 filter */
+.cfg-filter{height:36px;padding:0 12px;border-radius:var(--r-sm);
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);
+  font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;
+  transition:background .16s,color .16s,border-color .16s;}
+.cfg-filter:hover{background:var(--surface-3);color:var(--text);border-color:var(--line-2);}
+.cfg-filter.on{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3);color:var(--amber-text);}
+.cfg-filter .cf-dot{width:7px;height:7px;border-radius:50%;background:var(--amber);flex-shrink:0;}
+.cfg-filter .cf-cnt{font-variant-numeric:tabular-nums;opacity:.7;}
+
+/* 配置项行卡片 */
 .cfg-row{
-  display:grid;grid-template-columns:1fr 240px;gap:16px;align-items:center;
-  padding:13px 0;border-bottom:1px solid var(--line);
+  position:relative;
+  display:grid;grid-template-columns:1fr 232px;gap:16px;align-items:center;
+  padding:12px 14px;margin-bottom:8px;border-radius:var(--r-md);
+  border:1px solid var(--line);background:var(--surface-2);
+  transition:border-color .16s,background .16s,box-shadow .2s;
 }
-.cfg-row:last-child{border-bottom:0;}
-.cfg-label{font-size:12.5px;font-weight:600;color:var(--text);}
-.cfg-desc{font-size:11.5px;color:var(--text-3);margin-top:2px;line-height:1.6;}
+.cfg-row:last-child{margin-bottom:0;}
+.cfg-row:hover{border-color:var(--line-2);box-shadow:0 8px 20px -16px rgba(0,0,0,.8);}
+.cfg-row.changed{
+  border-color:rgba(251,191,36,.3);
+  background:linear-gradient(90deg,rgba(251,191,36,.055),var(--surface-2) 40%);
+}
+.cfg-row.changed::before{
+  content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;
+  border-radius:0 3px 3px 0;background:var(--amber);
+}
+.cfg-label{font-size:12.5px;font-weight:650;color:var(--text);display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.cfg-badges{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.cfg-tag{
+  font-size:9.5px;font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;
+  border:1px solid var(--line);background:var(--hover);color:var(--text-3);white-space:nowrap;
+}
+.cfg-tag.restart{background:rgba(167,139,250,.14);border-color:rgba(167,139,250,.24);color:#c4b5fd;}
+.cfg-tag.type-bool{background:rgba(61,220,132,.1);border-color:rgba(61,220,132,.18);color:var(--accent-text);}
+.cfg-tag.type-int,.cfg-tag.type-float{background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.18);color:var(--blue-text);}
+.cfg-tag.type-list{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.18);color:var(--amber-text);}
+.cfg-desc{font-size:11.5px;color:var(--text-2);margin-top:4px;line-height:1.6;}
 .cfg-path{
-  font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--text-3);
-  margin-top:3px;letter-spacing:-.1px;opacity:.8;
+  display:inline-block;font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--text-3);
+  margin-top:5px;letter-spacing:-.1px;padding:2px 7px;border-radius:5px;
+  background:var(--hover);border:1px solid var(--line);opacity:.9;
 }
-.cfg-ctrl{display:flex;align-items:center;gap:8px;justify-content:flex-end;}
+.cfg-ctrl{display:flex;align-items:center;gap:8px;justify-content:flex-end;min-width:0;}
 .cfg-ctrl input[type=text],.cfg-ctrl input[type=number]{
-  width:100%;height:32px;padding:0 10px;border-radius:8px;
-  background:var(--surface-2);border:1px solid var(--line);color:var(--text);
-  font-size:12px;font-family:inherit;outline:none;
+  width:100%;min-width:0;height:34px;padding:0 10px;border-radius:8px;
+  background:var(--bg);border:1px solid var(--line);color:var(--text);
+  font-size:12px;font-family:inherit;outline:none;transition:border-color .16s,box-shadow .16s,background .16s;
 }
+.cfg-ctrl input:hover{border-color:var(--line-2);}
 .cfg-ctrl input:focus{border-color:rgba(61,220,132,.45);box-shadow:var(--ring);}
-.cfg-ctrl .mod{width:6px;height:6px;border-radius:50%;background:#fbbf24;flex-shrink:0;}
-.cfg-ro{font-size:11px;color:var(--text-3);border:1px dashed var(--line-2);border-radius:6px;padding:3px 8px;}
+.cfg-ctrl input.dirty{border-color:rgba(251,191,36,.42);background:rgba(251,191,36,.05);}
+.cfg-ctrl .mod{width:7px;height:7px;border-radius:50%;background:var(--amber);flex-shrink:0;box-shadow:0 0 0 3px rgba(251,191,36,.13);}
+.cfg-ro{font-size:11px;color:var(--text-3);border:1px dashed var(--line-2);border-radius:6px;padding:6px 9px;text-align:center;line-height:1.4;}
+.cfg-reset{height:28px;padding:0 9px;border-radius:7px;flex-shrink:0;
+  border:1px solid var(--line);background:var(--hover);color:var(--text-2);
+  font-size:11px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;
+  transition:background .14s,color .14s,border-color .14s;}
+.cfg-reset:hover{background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.3);color:var(--rose-text);}
+
+/* 保存按钮未保存角标 */
+#cfgSave{position:relative;}
+#cfgSave .save-badge{
+  position:absolute;top:-8px;right:-8px;min-width:18px;height:18px;padding:0 4px;
+  display:none;place-items:center;border-radius:99px;
+  background:var(--amber);color:#2b1d04;font-size:10px;font-weight:800;
+  border:2px solid var(--bg);font-variant-numeric:tabular-nums;
+}
+#cfgSave.has-pending .save-badge{display:grid;}
+#cfgSave.has-pending{box-shadow:0 0 0 1px rgba(251,191,36,.4),0 6px 16px -10px rgba(251,191,36,.6);}
 
 /* 对话气泡 */
 .chat{display:flex;flex-direction:column;gap:10px;}
@@ -1276,7 +1375,22 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
 .split{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start;}
 .split-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
 @media (max-width:1100px){.split,.split-2{grid-template-columns:1fr;}}
-@media (max-width:1024px){.config-wrap{grid-template-columns:1fr;}.cfg-sections{position:static;}}
+@media (max-width:1024px){
+  .config-wrap{grid-template-columns:1fr;}
+  .cfg-sections{
+    position:static;display:flex;gap:6px;overflow-x:auto;
+    padding:6px;scrollbar-width:thin;
+  }
+  .cfg-sec{width:auto;flex:0 0 auto;padding:7px 11px;}
+  .cfg-sec .cnt{margin-left:4px;}
+  .cfg-overview{grid-template-columns:repeat(2,1fr);}
+}
+@media (max-width:560px){
+  .cfg-overview{grid-template-columns:repeat(2,1fr);gap:8px;}
+  .cfg-stat{padding:11px 12px;gap:9px;}
+  .cfg-stat .cs-ico{width:30px;height:30px;}
+  .cfg-stat .cs-val{font-size:18px;}
+}
 
 /* 详情抽屉加宽 + 操作区 */
 .drawer{width:520px;}
@@ -1828,9 +1942,12 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
             <button class="btn btn-primary" id="cfgSave">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
               保存并重载
+              <span class="save-badge" id="cfgSaveBadge">0</span>
             </button>
           </div>
         </div>
+
+        <div class="cfg-overview" id="cfgOverview"></div>
 
         <div class="config-wrap">
           <aside class="cfg-sections" id="cfgSections"></aside>
@@ -1840,8 +1957,11 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="text" id="cfgSearch" placeholder="搜索配置项（键名或说明）…" autocomplete="off" />
               </div>
+              <button class="cfg-filter" id="cfgOnlyChanged" title="只看已偏离默认值的配置项">
+                <span class="cf-dot"></span><span>仅看修改</span><span class="cf-cnt" id="cfgChangedCount">0</span>
+              </button>
             </div>
-            <div class="panel-body" id="cfgList" style="padding-top:6px;padding-bottom:6px"></div>
+            <div class="panel-body" id="cfgList" style="padding-top:12px;padding-bottom:12px"></div>
             <div class="pagination">
               <span class="info" id="cfgInfo"></span>
               <span class="info" id="cfgModified"></span>
@@ -2368,6 +2488,7 @@ const S = {
   auditPageSize: 10,
   cfgSection: 'reports',
   cfgQ: '',
+  cfgOnlyChanged: false,
   theme: 'dark',
 };
 
@@ -2425,14 +2546,19 @@ async function loadAll() {
     CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
     STAFF = bootstrap.staff || [];
     STAFF_NAMES = STAFF.map(s => s.name);
+    window.__cfgSectionLabels = bootstrap.configSectionLabels || {};
+    window.__cfgSectionDescs = bootstrap.configSectionDescriptions || {};
     CONFIG_DEFS = (bootstrap.configKeys || []).map(k => {
       const kind = String(k.kind || 'STRING');
       const type = kind === 'BOOLEAN' ? 'bool'
         : (kind === 'INTEGER' || kind === 'LONG') ? 'int'
+        : kind === 'FLOAT' || kind === 'DOUBLE' ? 'float'
         : kind === 'LIST' ? 'list' : 'string';
       return {
         path: k.path, type, def: k.defaultValue, value: k.value,
-        desc: k.restartRequired ? k.path + '（重启后生效）' : k.path,
+        label: k.label || k.path,
+        desc: k.desc || '',
+        restartRequired: !!k.restartRequired,
         section: String(k.path).split('.')[0],
       };
     });
@@ -2536,6 +2662,19 @@ const ICON = {
   shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
   eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
   pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
+  db:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  gavel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4 6 6M11 7l6 6M4 20h9M8.5 15.5 16 8a2.1 2.1 0 0 1 3 3l-7.5 7.5z"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+  cpu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>',
+  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>',
+  sliders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  type:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-8-5M3 12a9 9 0 0 1 9-9 9 9 0 0 1 8 5"/><path d="M21 3v6h-6M3 21v-6h6"/></svg>',
 };
 
 function badge(status){
@@ -3153,16 +3292,23 @@ const SECTION_META = {
   'smart-priority':     { label:'智能优先级', icon:'cpu' },
   'audit':              { label:'审计',     icon:'doc' },
   'config-editor':      { label:'在线配置', icon:'sliders' },
+  'web-api':            { label:'网页后台', icon:'globe' },
   'security':           { label:'安全',     icon:'lock' },
+  'general':            { label:'基础信息', icon:'info' },
 };
 
-function splitDesc(desc){
-  const d = (desc || '').trim();
-  if (!d) return { label:'', hint:'' };
-  const i = d.indexOf('。');
-  if (i > 0 && i < 46) return { label: d.slice(0, i), hint: d.slice(i + 1).trim() };
-  if (d.length <= 34) return { label: d, hint:'' };
-  return { label: d.slice(0, 34) + '…', hint: d };
+const CFG_TYPE_META = {
+  bool:  { tag:'布尔', cls:'type-bool' },
+  int:   { tag:'整数', cls:'type-int' },
+  float: { tag:'数值', cls:'type-float' },
+  string:{ tag:'文本', cls:'' },
+  list:  { tag:'列表', cls:'type-list' },
+};
+
+function cfgSectionLabel(key){
+  const local = (window.__cfgSectionLabels || {})[key];
+  if (local && local !== key) return local;
+  return (SECTION_META[key] && SECTION_META[key].label) || key;
 }
 
 function cfgSections(){
@@ -3172,59 +3318,102 @@ function cfgSections(){
     map.get(d.section).push(d);
   });
   return [...map.entries()].map(([key, defs]) => ({
-    key, defs, label: (SECTION_META[key] && SECTION_META[key].label) || key,
+    key, defs,
+    label: cfgSectionLabel(key),
+    icon: (SECTION_META[key] && SECTION_META[key].icon) || 'sliders',
+    desc: (window.__cfgSectionDescs || {})[key] || '',
     modified: defs.filter(d => CFG[d.path] !== d.def).length,
   }));
 }
 
+function renderCfgOverview(){
+  const total = CONFIG_DEFS.length;
+  const changed = CONFIG_DEFS.filter(d => CFG[d.path] !== d.def).length;
+  const restart = CONFIG_DEFS.filter(d => d.restartRequired).length;
+  const sections = cfgSections().length;
+  const cards = [
+    { cls:'', ico:'sliders', val:total, lab:'可热更新配置项' },
+    { cls:'stat-mod', ico:'info', val:changed, lab:'已修改（未保存）' },
+    { cls:'stat-restart', ico:'refresh', val:restart, lab:'重启后生效' },
+    { cls:'stat-section', ico:'grid', val:sections, lab:'配置分类' },
+  ];
+  $('#cfgOverview').innerHTML = cards.map(c => `
+    <div class="cfg-stat ${c.cls}">
+      <div class="cs-ico">${ICON[c.ico]}</div>
+      <div><div class="cs-val">${c.val}</div><div class="cs-lab">${c.lab}</div></div>
+    </div>`).join('');
+}
+
 function renderConfig(){
   const secs = cfgSections();
+  const totalChanged = CONFIG_DEFS.filter(d => CFG[d.path] !== d.def).length;
   $('#cfgTotal').textContent = CONFIG_DEFS.length;
+  renderCfgOverview();
+
+  /* 概览：保存角标 + 筛选计数 */
+  const saveBtn = $('#cfgSave');
+  saveBtn.classList.toggle('has-pending', totalChanged > 0);
+  $('#cfgSaveBadge').textContent = totalChanged;
+  $('#cfgChangedCount').textContent = totalChanged;
+  $('#cfgOnlyChanged').classList.toggle('on', S.cfgOnlyChanged);
+
+  /* 分类侧栏 */
   $('#cfgSections').innerHTML = secs.map(s => `
-    <button class="cfg-sec ${S.cfgSection === s.key ? 'active' : ''}" data-sec="${s.key}">
-      <span>${s.label}</span>
+    <button class="cfg-sec ${S.cfgSection === s.key && !S.cfgQ ? 'active' : ''}" data-sec="${s.key}" title="${escapeHTML(s.desc || s.label)}">
+      <span class="sec-ico">${ICON[s.icon] || ICON.sliders}</span>
+      <span class="sec-name">${escapeHTML(s.label)}</span>
       <span class="cnt ${s.modified ? 'mod' : ''}">${s.modified || s.defs.length}</span>
     </button>`).join('');
 
-  let defs;
+  /* 列表数据 */
   const q = S.cfgQ.trim().toLowerCase();
+  let defs;
   if (q){
-    defs = CONFIG_DEFS.filter(d => d.path.toLowerCase().includes(q) || (d.desc || '').toLowerCase().includes(q));
+    defs = CONFIG_DEFS.filter(d =>
+      d.path.toLowerCase().includes(q) ||
+      (d.label || '').toLowerCase().includes(q) ||
+      (d.desc || '').toLowerCase().includes(q));
   } else {
     defs = CONFIG_DEFS.filter(d => d.section === S.cfgSection);
   }
+  if (S.cfgOnlyChanged) defs = defs.filter(d => CFG[d.path] !== d.def);
 
   $('#cfgList').innerHTML = defs.length ? defs.map(d => {
-    const { label, hint } = splitDesc(d.desc);
     const val = CFG[d.path];
     const modified = val !== d.def;
+    const tm = CFG_TYPE_META[d.type] || CFG_TYPE_META.string;
     let ctrl = '';
     if (d.type === 'bool'){
-      ctrl = `<button class="switch ${val === 'true' ? 'on' : ''}" data-toggle="${d.path}" aria-label="切换"></button>`;
+      ctrl = `<button class="switch ${val === 'true' ? 'on' : ''}" data-toggle="${d.path}" role="switch" aria-checked="${val === 'true'}" aria-label="${escapeHTML(d.label)}"></button>`;
     } else if (d.type === 'int' || d.type === 'float'){
-      ctrl = `<input type="number" step="${d.type === 'float' ? '0.1' : '1'}" value="${escapeHTML(val)}" data-cfg="${d.path}">`;
+      ctrl = `<input type="number" step="${d.type === 'float' ? '0.1' : '1'}" value="${escapeHTML(val)}" data-cfg="${d.path}" class="${modified ? 'dirty' : ''}">`;
     } else if (d.type === 'string'){
-      ctrl = `<input type="text" value="${escapeHTML(val)}" data-cfg="${d.path}">`;
+      ctrl = `<input type="text" value="${escapeHTML(val)}" data-cfg="${d.path}" class="${modified ? 'dirty' : ''}">`;
     } else {
       ctrl = `<span class="cfg-ro">结构项 · 需编辑 config.yml</span>`;
     }
-    return `<div class="cfg-row">
+    return `<div class="cfg-row ${modified ? 'changed' : ''}">
       <div>
-        <div class="cfg-label">${escapeHTML(label || d.path)}</div>
-        ${hint ? `<div class="cfg-desc">${escapeHTML(hint)}</div>` : ''}
+        <div class="cfg-label">
+          <span>${escapeHTML(d.label || d.path)}</span>
+          <span class="cfg-badges">
+            <span class="cfg-tag ${tm.cls}">${tm.tag}</span>
+            ${d.restartRequired ? '<span class="cfg-tag restart" title="该配置项修改后（重启后生效）">重启后生效</span>' : ''}
+          </span>
+        </div>
+        ${d.desc ? `<div class="cfg-desc">${escapeHTML(d.desc)}</div>` : ''}
         <div class="cfg-path">${escapeHTML(d.path)}${d.type === 'list' ? '' : ` · 默认 ${escapeHTML(d.def || '空')}`}</div>
       </div>
       <div class="cfg-ctrl">
         ${modified ? '<span class="mod" title="已修改"></span>' : ''}
         ${ctrl}
-        ${modified ? `<button class="pt-view" data-cfgreset="${d.path}" style="font-size:11px;padding:4px 7px">重置</button>` : ''}
+        ${modified ? `<button class="cfg-reset" data-cfgreset="${d.path}">重置</button>` : ''}
       </div>
     </div>`;
-  }).join('') : `<div class="empty"><p>没有匹配的配置项</p></div>`;
+  }).join('') : `<div class="empty"><p>${S.cfgOnlyChanged && !q ? '当前分类没有已修改的配置项' : '没有匹配的配置项'}</p></div>`;
 
-  const modCount = CONFIG_DEFS.filter(d => CFG[d.path] !== d.def).length;
   $('#cfgInfo').textContent = q ? `搜索到 ${defs.length} 项` : `${defs.length} 项`;
-  $('#cfgModified').textContent = modCount ? `${modCount} 项已修改（未保存）` : '全部为默认值';
+  $('#cfgModified').textContent = totalChanged ? `${totalChanged} 项已修改（未保存）` : '全部为默认值';
 }
 
 /* ---------------- 渲染：维护 ---------------- */
@@ -3845,6 +4034,7 @@ function bind(){
     S.cfgSection = b.dataset.sec; S.cfgQ = ''; $('#cfgSearch').value = ''; renderConfig();
   });
   $('#cfgSearch').addEventListener('input', debounce(e => { S.cfgQ = e.target.value; renderConfig(); }, 180));
+  $('#cfgOnlyChanged').addEventListener('click', () => { S.cfgOnlyChanged = !S.cfgOnlyChanged; renderConfig(); });
   $('#cfgList').addEventListener('click', e => {
     const t = e.target.closest('[data-toggle]');
     if (t){ CFG[t.dataset.toggle] = CFG[t.dataset.toggle] === 'true' ? 'false' : 'true'; cfgRerender(); return; }

@@ -25,6 +25,7 @@ import com.google.gson.JsonParser;
 import com.reportdesk.ReportDeskPlugin;
 import com.reportdesk.config.ConfigKey;
 import com.reportdesk.config.ConfigKeys;
+import com.reportdesk.config.ConfigLabels;
 import com.reportdesk.config.PluginConfig;
 import com.reportdesk.core.AuditEntry;
 import com.reportdesk.core.Page;
@@ -805,6 +806,7 @@ public final class WebApiServer {
     }
     result.put("categories", categories);
 
+    var messages = plugin.messages();
     List<Map<String, Object>> keys = new ArrayList<>();
     for (ConfigKey key : ConfigKeys.all()) {
       Map<String, Object> item = new LinkedHashMap<>();
@@ -814,9 +816,20 @@ public final class WebApiServer {
       item.put("value", String.valueOf(key.current(config)));
       item.put("defaultValue", String.valueOf(key.current(plugin.configEditor().defaults())));
       item.put("restartRequired", key.restartRequired());
+      item.put("label", ConfigLabels.label(messages, key.path()));
+      item.put("desc", ConfigLabels.description(messages, key.path()));
       keys.add(item);
     }
     result.put("configKeys", keys);
+
+    Map<String, Object> sectionLabels = new LinkedHashMap<>();
+    Map<String, Object> sectionDescriptions = new LinkedHashMap<>();
+    for (String section : ConfigKeys.sections()) {
+      sectionLabels.put(section, ConfigLabels.sectionLabel(messages, section));
+      sectionDescriptions.put(section, ConfigLabels.sectionDescription(messages, section));
+    }
+    result.put("configSectionLabels", sectionLabels);
+    result.put("configSectionDescriptions", sectionDescriptions);
 
     Map<String, Object> rules = new LinkedHashMap<>();
     rules.put("retentionDays", config.reports().retentionDays());

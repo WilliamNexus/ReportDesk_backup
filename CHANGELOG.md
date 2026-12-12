@@ -11,6 +11,30 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 配置中心界面改版：友好名称、概览统计与响应式布局（优化，2026-12-12）
+
+ReportDesk 1.3.0（未发布）对网页管理后台的「配置中心」页面进行了系统性改版，解决了配置项标题与说明长期重复显示英文路径的问题：后端在 bootstrap 数据中下发每个配置项的本地化友好名称与说明以及分类名称与描述，前端据此渲染可读标题、用途说明与技术路径三层信息，并标注取值类型与「重启后生效」提示。页面顶部新增可热更新项数、未保存修改数、需重启项数与分类数四项概览卡片；左侧分类导航补齐图标并按已修改数量高亮；配置项列表改为卡片布局，对已偏离默认值的条目提供边框强调与快捷重置，新增「仅看修改」筛选与保存按钮未保存数量角标。同时补齐既有图标集并对移动端做响应式适配：窄屏下概览自动折为两列、分类导航转为横向滚动条、配置项行改为单列全宽布局。所有业务阈值与文案仍来源于配置文件与语言文件，未在代码中硬编码。
+
+ReportDesk 1.3.0 (unreleased) delivers a systematic redesign of the browser console "Config Center" page, fixing the long-standing issue where both the title and description of every setting repeated the raw English config path. The backend now publishes each setting's localised label and description plus section names and descriptions in the bootstrap payload, and the front end renders a readable title, a purpose hint and the technical path as three distinct layers, annotated with the value type and a "restart required" tag. The page adds four overview cards for hot-reloadable keys, unsaved edits, restart-required keys and section count; the section sidebar gains icons and highlights sections by their number of edits; the setting list becomes a card layout that emphasises entries diverging from defaults with quick reset, plus an "only modified" filter and an unsaved-count badge on the save button. The existing icon set is completed and the layout is made responsive: on narrow screens the overview folds to two columns, the section navigation becomes a horizontal scroller and setting rows stack into a single full-width column. All thresholds and text still come from configuration and language files, with no hard-coded values in code.
+
+**新增**
+- `WebApiServer#bootstrap` 在 `configKeys` 中下发每项的 `label`、`desc`（取自 `ConfigLabels` 与当前语言消息），并新增 `configSectionLabels` / `configSectionDescriptions` 两个分类文案映射。
+- 配置中心顶部概览条：可热更新配置项总数、已修改未保存数、重启后生效数、配置分类数。
+- 配置项「仅看修改」筛选按钮与「保存并重载」按钮的未保存数量角标。
+- 配置项类型徽章（布尔/整数/数值/文本/列表）与「重启后生效」标记，英文配置路径降级为副标题参考信息。
+- `ICON` 集补齐 `info`、`globe`、`db`、`grid`、`gavel`、`phone`、`cpu`、`doc`、`sliders`、`lock`、`list`、`type`、`refresh` 等图标，供分类导航与概览卡片使用。
+
+**优化**
+- 配置项标题与说明改用语言文件中的本地化文案，不再让英文路径同时占据标题与描述。
+- 分类侧栏补齐图标、按已修改项数高亮徽章，并按屏幕宽度自适应为横向滚动条。
+- 配置项列表改为卡片式布局，已修改条目提供左侧强调条、深色输入框与一键重置。
+
+**响应式**
+- 移动端（≤1024px）概览卡片折为两列、分类导航转为横向滚动条；≤720px 配置项行改为单列全宽布局。
+
+**安全**
+- 本次改动未涉及权限、输入校验或存储逻辑。
+
 ### Web 面板开关接入在线配置与热重载（修复，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了内置网页管理后台开关只能在文件中修改、无法在在线配置系统中查看与修改的问题：`web-api.*` 的标量键现已注册进在线配置编辑器，管理员可通过 `/reports config set`、`/reports config get`、管理 GUI 以及网页后台的配置页统一管理这些设置。同时修复了在线修改 Web 配置后监听服务不重启的问题——此前 `applyConfig()` 只更新磁盘配置与内存对象，运行中的 HTTP 服务仍持有旧的不可变配置快照；现在只要编辑的键位于 `web-api.*` 段，插件就会延迟重建 Web 服务，使开关、端口与实时推送设置即时生效。此外，当管理员从网页后台把自己关闭时，控制台会打印一条明确的游戏内恢复命令提示，避免无法重新开启。账号、密钥等结构与敏感项仍保留为文件级配置。
