@@ -11,6 +11,30 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：队列为空时点击"下一个待处理"导致 GUI 关闭（修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了队列为空时点击"下一个待处理"会直接关闭管理界面、并在聊天栏输出"当前没有待处理的举报"的问题。此前管理主页的"下一个待处理"（槽位 21）与举报队列工具栏的"下一个待处理"（槽位 16）始终按可点击按钮渲染，命中空队列时只向聊天栏发送一条提示；在基岩版（Geyser）等"收到聊天消息即关闭当前容器"的客户端上，这条聊天消息会把玩家直接踢出 GUI，表现为面板自行关闭。现在两处按钮统一改用 `GuiService#hasNextPending(openCount)` 这一纯函数判定可用性：队列为空时渲染为灰色卡片并显示本地化的不可用原因，点击时仅播放错误音效、保持在当前界面；队列中只要存在 OPEN 或 CLAIMED 举报即恢复为可点击按钮。举报详情页的"下一个待处理"点击路径同样改为保留当前详情面板而非发送聊天消息。本版本同时新增针对该可用性规则的单元测试，防止队列为空时按钮再次被错误地渲染为可用。
+
+ReportDesk 1.3.0 (unreleased) fixes the admin GUI closing itself when "next pending" is clicked on an empty queue, which previously dropped the player out of the panel and printed "no pending reports" to chat. The hub shortcut (slot 21) and the queue toolbar shortcut (slot 16) were always rendered as live buttons; on an empty queue a click only sent a chat message, and on clients that dismiss the open container on incoming chat (Bedrock/Geyser) that message closed the GUI. Both buttons now derive their availability from the pure `GuiService#hasNextPending(openCount)` rule: with an empty queue they render as a greyed card carrying the localized reason, and a click plays only the error tone while keeping the current screen open; as soon as an OPEN or CLAIMED report exists the live button returns. The report detail panel's "next pending" path likewise keeps the current detail panel open instead of sending a chat message. A unit test now pins the availability rule so an empty queue can never again render the shortcut as actionable.
+
+**修复**
+- `AdminGuiService#openHub`：管理主页"下一个待处理"在 `openCount() == 0` 时改为 `mutedItem` 灰显并显示原因，不再渲染为可点击按钮。
+- `GuiService#renderAdminList`：举报队列工具栏"下一个待处理"采用同一判定，空队列时灰显。
+- `AdminGuiService#openNextOpen`、`GuiService#openNextOpenReport` 与队列工具栏点击分支：命中空队列时仅播放 `gui.sounds.error` 并保持当前界面，不再发送会关闭容器的聊天消息。
+
+**优化**
+- 抽出纯函数 `GuiService#hasNextPending(int openCount)`，渲染与点击处理共用同一可用性规则，避免两处各自推导导致再次脱节。
+
+**测试**
+- `GuiServiceActionStateTest#nextPendingIsUnavailableOnlyWhenTheQueueIsEmpty`：断言空队列（0）不可用、1 条及以上可用。
+- `./gradlew test build` 全绿，新增回归测试单独运行通过。
+
+**配置**
+- 本次改动未新增或修改配置项；错误音效沿用既有 `gui.sounds.error`。
+
+**安全**
+- 本次改动未涉及权限、输入校验或存储逻辑。
+
 ### 修复：玩家目录页"返回/主页"按钮无响应（修复，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了管理 GUI"玩家目录"页面点击底部"返回"按钮没有任何反应的问题：该页面在渲染时正常放置了位于 48 号槽位的返回按钮，但点击分发逻辑 `clickPlayers` 只处理了主页槽位（52），遗漏了返回槽位（48），导致点击落空后进入玩家名匹配分支并因空值被静默忽略。现将该页面的返回槽位与主页槽位合并处理，点击任一按钮均返回管理主页，与其他管理页面（举报统计、监控列表、配置分区等）的返回行为保持一致。同时新增源码守卫测试，确保该页面渲染返回按钮与点击处理始终保持配对。

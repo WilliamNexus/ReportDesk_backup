@@ -302,13 +302,20 @@ public final class AdminGuiService {
             messages().components(MessageKeys.ADMIN_GUI_HUB_REPORTS_LORE, placeholders),
             stats.open() > 0 ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE));
 
+    // "Next pending" is only actionable while at least one report is open. With an empty queue it
+    // is rendered as a greyed card carrying the localized reason instead of a clickable button
+    // that would only send a chat message (and, on clients that dismiss containers on chat, drop
+    // the player out of the hub) when clicked.
     inventory.setItem(
         HUB_NEXT,
-        gui.accentItem(
-            Material.SPECTRAL_ARROW,
-            messages().component(MessageKeys.ADMIN_GUI_HUB_NEXT_NAME, placeholders),
-            messages().components(MessageKeys.ADMIN_GUI_HUB_NEXT_LORE, placeholders),
-            overdue > 0 ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE));
+        GuiService.hasNextPending(plugin.repository().openCount())
+            ? gui.accentItem(
+                Material.SPECTRAL_ARROW,
+                messages().component(MessageKeys.ADMIN_GUI_HUB_NEXT_NAME, placeholders),
+                messages().components(MessageKeys.ADMIN_GUI_HUB_NEXT_LORE, placeholders),
+                overdue > 0 ? GuiService.Accent.PRIMARY : GuiService.Accent.NONE)
+            : gui.mutedItem(
+                MessageKeys.ADMIN_GUI_HUB_NEXT_NAME, MessageKeys.ADMIN_GUI_NO_OPEN));
 
     inventory.setItem(
         HUB_PLAYERS,
@@ -2405,7 +2412,10 @@ public final class AdminGuiService {
 
     if (next == null) {
 
-      send(player, MessageKeys.ADMIN_GUI_NO_OPEN, Map.of());
+      // Nothing to open: stay on the hub. Sending a chat message here used to close the open
+      // container on clients that dismiss inventories on chat, so the player is kept in place and
+      // only an error tone signals that the queue is empty.
+      gui.play(player, plugin.config().gui().soundError());
 
       return;
     }

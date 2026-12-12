@@ -83,4 +83,16 @@ class GuiServiceActionStateTest {
   void unknownActionsNeverMuteTheButton() {
     assertEquals(AVAILABLE, state("notes", ReportStatus.OPEN, false, false, false, false, false));
   }
+
+  /**
+   * Regression guard for the "next pending" shortcut: with an empty queue the hub and queue
+   * toolbar must treat the button as unavailable so a click never sends a chat message (which on
+   * Bedrock/Geyser dismisses the open container). One open report is enough to re-enable it.
+   */
+  @Test
+  void nextPendingIsUnavailableOnlyWhenTheQueueIsEmpty() {
+    org.junit.jupiter.api.Assertions.assertFalse(GuiService.hasNextPending(0));
+    org.junit.jupiter.api.Assertions.assertTrue(GuiService.hasNextPending(1));
+    org.junit.jupiter.api.Assertions.assertTrue(GuiService.hasNextPending(42));
+  }
 }

@@ -1178,12 +1178,17 @@ public final class GuiService {
             plugin.messages().component(MessageKeys.GUI_SEARCH_NAME),
             plugin.messages().components(MessageKeys.GUI_SEARCH_LORE)));
 
+    // The "next pending" shortcut is only actionable while at least one report is open; with an
+    // empty queue it is rendered as a greyed card with the localized reason instead of a live
+    // button that would send a chat message (dismissing the open container on some clients).
     inventory.setItem(
         TOOLBAR_NEXT_SLOT,
-        item(
-            Material.SPECTRAL_ARROW,
-            plugin.messages().component(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME),
-            plugin.messages().components(MessageKeys.ADMIN_GUI_QUICK_NEXT_LORE)));
+        hasNextPending(plugin.repository().openCount())
+            ? item(
+                Material.SPECTRAL_ARROW,
+                plugin.messages().component(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME),
+                plugin.messages().components(MessageKeys.ADMIN_GUI_QUICK_NEXT_LORE))
+            : mutedItem(MessageKeys.ADMIN_GUI_QUICK_NEXT_NAME, MessageKeys.ADMIN_GUI_NO_OPEN));
 
     int index = 0;
 
@@ -3723,7 +3728,9 @@ public final class GuiService {
 
         if (next == null) {
 
-          send(player, MessageKeys.ADMIN_GUI_NO_OPEN, Map.of());
+          // Empty queue: keep the list open and signal with the error tone. A chat message here
+          // would dismiss the open container on clients that close inventories on chat.
+          play(player, plugin.config().gui().soundError());
 
         } else {
 
@@ -4188,7 +4195,9 @@ public final class GuiService {
 
     if (next == null) {
 
-      send(player, MessageKeys.GENERAL_NO_OPEN_REPORTS, Map.of());
+      // No further open report: keep the current detail panel on screen and signal with the error
+      // tone instead of a chat message that would dismiss the container on some clients.
+      play(player, plugin.config().gui().soundError());
 
       return;
     }
@@ -5622,6 +5631,22 @@ public final class GuiService {
     NO_PERMISSION,
     TARGET_OFFLINE,
     NO_NEXT
+  }
+
+  /**
+   * Whether the "next pending" shortcut has anything to open. A report is actionable by that
+   * shortcut while it is {@link ReportStatus#OPEN} or {@link ReportStatus#CLAIMED}, which is
+   * exactly what {@code ReportRepository#openCount()} counts, so the queue renderers and the click
+   * handlers share this one rule instead of each re-deriving it.
+   *
+   * <p>Pure and Bukkit-free so the rule is unit-testable: with an empty queue the shortcut must be
+   * rendered as a greyed card, and clicking it must keep the GUI open (an error tone) rather than
+   * send a chat message — which on Bedrock/Geyser clients dismisses the open container and looks
+   * like the panel "closing itself".
+   */
+  static boolean hasNextPending(int openCount) {
+
+    return openCount > 0;
   }
 
   /**
