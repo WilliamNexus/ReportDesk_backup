@@ -788,6 +788,7 @@ gui:
       security: '输入长度、备注上限和玩家名校验。'
       config-editor: '在线修改 config.yml 的开关、备份与输入限制。'
       web-api: '浏览器管理后台的开关、端口、会话与实时推送设置。'
+      metrics: 'bStats 匿名遥测的开关与插件 ID（不含玩家名、IP 或举报内容）。'
       smart-priority: '可选的智能评分：按多维度给举报打分、提升优先级并过滤垃圾举报。'
     config-label:
       language-detection:
@@ -977,6 +978,9 @@ gui:
         max-body-bytes: '请求体最大字节数'
         page-size: '接口默认分页大小'
         snapshot-limit: '快照最大举报数'
+      metrics:
+        enabled: '启用 bStats 遥测'
+        service-id: 'bStats 插件 ID'
       smart-priority:
         enabled: '启用智能优先级'
         weights:
@@ -1178,6 +1182,9 @@ gui:
         max-body-bytes: '单个请求体允许的最大字节数。'
         page-size: '接口默认分页大小。'
         snapshot-limit: '仪表盘一次性拉取的最大举报数。'
+      metrics:
+        enabled: '是否向 bStats 发送匿名汇总数据。关闭后不创建客户端、不产生网络请求。'
+        service-id: 'bStats 插件 ID；在 bstats.org 注册插件后获得。0 表示尚未注册，此时不上报。'
       smart-priority:
         enabled: '启用智能优先级评分层。关闭时提交流程不做任何额外计算。'
         weights:
@@ -1304,6 +1311,7 @@ gui:
       language-detection: "语言检测"
       config-editor: '配置编辑器'
       web-api: '网页管理后台'
+      metrics: 'bStats 遥测'
       general: '基础设置'
       storage: '存储'
       limits: '限制与冷却'

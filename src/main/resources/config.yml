@@ -11,6 +11,22 @@
 # 服务器名称，仅用于展示、审计与 Webhook。
 server-name: 'A Minecraft Server'
 
+# ------------------------------------------------------------
+# bStats 匿名遥测（https://bstats.org）
+# 插件会定期向 bStats 发送匿名汇总数据：服务端核心与版本、在线人数、
+# 插件版本、Java 版本、操作系统、国家/地区等。绝不包含玩家名、IP、
+# 举报内容或任何服务器业务数据。数据仅用于作者了解插件的使用情况。
+# 关闭后不初始化 bStats 客户端，不产生任何网络请求，也不影响任何功能。
+# 服务器管理员也可以在 plugins/bStats/config.yml 中全局关闭所有插件。
+# ------------------------------------------------------------
+metrics:
+  # 总开关。false 时完全不创建 bStats 客户端。
+  enabled: true
+  # bStats 插件 ID。在 https://bstats.org 用 GitHub 登录后提交本插件（Add Plugin）
+  # 即可获得；网站上的插件页面地址里也带着这个数字。
+  # 0 表示尚未注册：此时即使 enabled=true 也不会上报，控制台会提示一次。
+  service-id: 0
+
 # 默认消息语言（玩家语言无法识别或不受支持时回退到此值）：
 # zh_CN / zh_TW / en_US / pt_BR / es_ES / ru_RU / de_DE / fr_FR / tr_TR / pl_PL / ja_JP / ko_KR。
 language: zh_CN

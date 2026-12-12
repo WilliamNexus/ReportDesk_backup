@@ -45,6 +45,7 @@ import com.reportdesk.service.ChatInputService;
 import com.reportdesk.service.ConfigEditService;
 import com.reportdesk.service.EvidenceService;
 import com.reportdesk.service.MaintenanceService;
+import com.reportdesk.service.MetricsService;
 import com.reportdesk.service.NotificationService;
 import com.reportdesk.service.PendingNoticeService;
 import com.reportdesk.service.PostProcessService;
@@ -146,6 +147,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
   private com.reportdesk.service.BedrockFormService bedrockForm;
 
   private volatile WebApiServer webApiServer;
+
+  private MetricsService metricsService;
 
   private com.reportdesk.i18n.PlayerLanguageResolver playerLanguageResolver;
 
@@ -271,6 +274,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
     startWebApi();
 
+    startMetrics();
+
     getLogger()
         .info(
             "ReportDesk enabled with "
@@ -290,6 +295,13 @@ public final class ReportDeskPlugin extends JavaPlugin {
       webApiServer.stop();
 
       webApiServer = null;
+    }
+
+    if (metricsService != null) {
+
+      metricsService.shutdown();
+
+      metricsService = null;
     }
 
     cancelTasks();
@@ -466,6 +478,16 @@ public final class ReportDeskPlugin extends JavaPlugin {
     }
   }
 
+  /**
+   * Starts bStats telemetry once the rest of the plugin is ready. The service decides on its own
+   * whether to create a client (see {@code metrics.enabled} / {@code metrics.service-id}) and
+   * never throws, so telemetry can not affect startup.
+   */
+  private void startMetrics() {
+    metricsService = new MetricsService(this);
+    metricsService.start();
+  }
+
   /** Restarts the console after a reload; deferred so the in-flight HTTP response can finish. */
   private void refreshWebApi() {
     Bukkit.getScheduler()
@@ -636,6 +658,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
     }
 
     refreshWebApi();
+
+    if (metricsService != null) {
+
+      metricsService.reload();
+    }
   }
 
   /**
@@ -686,6 +713,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
     if (webConfigChanged) {
 
       refreshWebApi();
+    }
+
+    if (metricsService != null) {
+
+      metricsService.reload();
     }
   }
 

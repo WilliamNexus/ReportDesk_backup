@@ -788,6 +788,7 @@ gui:
       security: 'Input lengths, note limits and player name validation.'
       config-editor: 'Toggles, backups and input limits for editing config.yml in game.'
       web-api: 'Master switch, port, session and streaming settings of the browser admin console.'
+      metrics: 'bStats anonymous telemetry switch and plugin id (no player names, IPs or report content).'
       smart-priority: 'Optional smart scoring that ranks reports and filters out junk.'
     config-label:
       language-detection:
@@ -977,6 +978,9 @@ Detect Java Client Language
         max-body-bytes: 'Max Body Bytes'
         page-size: 'Default Page Size'
         snapshot-limit: 'Snapshot Report Limit'
+      metrics:
+        enabled: 'Enable bStats Telemetry'
+        service-id: 'bStats Plugin ID'
       smart-priority:
         enabled: 'Enable Smart Priority'
         weights:
@@ -1178,6 +1182,9 @@ Probe Java clients for their system region language (best-effort).
         max-body-bytes: 'Maximum request body size in bytes.'
         page-size: 'Default page size for API collections.'
         snapshot-limit: 'Maximum reports returned by the dashboard snapshot in one call.'
+      metrics:
+        enabled: 'Whether to send anonymous aggregate data to bStats. When off, no client is created and no request is made.'
+        service-id: 'bStats plugin id, issued after registering the plugin on bstats.org. 0 means not registered yet, so nothing is reported.'
       smart-priority:
         enabled: 'Enable the smart-priority scoring layer. When off, submissions cost no extra work.'
         weights:
@@ -1304,6 +1311,7 @@ Probe Java clients for their system region language (best-effort).
       language-detection: "Language Detection"
       config-editor: 'Config Editor'
       web-api: 'Web Console'
+      metrics: 'bStats Telemetry'
       general: 'General'
       storage: 'Storage'
       limits: 'Limits & Cooldowns'

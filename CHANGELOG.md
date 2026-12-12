@@ -11,6 +11,36 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 新增：bStats 匿名遥测（新增，2026-12-12）
+
+ReportDesk 1.3.0（未发布）新增可选的 bStats 匿名遥测能力。插件内置 bStats Metrics 3.2.1，并按 bStats 的规范把整个 `org.bstats` 包重定位到 `com.reportdesk.libs.bstats` 后打入 shadow jar，既避免与其它同样内置 bStats 的插件发生类冲突，也通过 bStats 对"未重定位副本"的启动校验。遥测默认开启，但只有在 `config.yml` 的 `metrics.service-id` 填入真实插件 ID 后才会创建客户端并开始上报；ID 为 0 时保持完全静默，不产生任何网络请求。上报内容仅限服务端核心与版本、在线人数、插件版本、Java 与操作系统版本等匿名汇总数据，不包含玩家名、IP 或举报内容。除 bStats 自带的基础数据外，本插件额外注册了服务端核心、默认语言、存储后端、证据采集层、网页控制台、按玩家语言、举报总数、未处理举报数、举报分类数共 9 个自定义图表，所有图表回调只读取内存中的线程安全状态，不触碰磁盘。开关与插件 ID 均可通过 `config.yml` 或游戏内配置编辑器修改，`/reports reload` 后即时生效；关闭时入口只做一次开关判断，不创建客户端。
+
+ReportDesk 1.3.0 (unreleased) introduces optional bStats anonymous telemetry. The plugin bundles bStats Metrics 3.2.1 and relocates the whole `org.bstats` package to `com.reportdesk.libs.bstats` inside the shaded jar, so it cannot clash with another plugin that also bundles bStats and it passes the library's own unrelocated-copy check. Telemetry is enabled by default but stays completely silent until a real plugin id is set in `metrics.service-id`: with the id at 0 no client is constructed and no request is ever made. The payload is limited to anonymous aggregate data such as server core and version, player count, plugin version, Java and OS version; player names, IPs and report contents are never sent. Beyond the built-in platform data, ReportDesk registers nine custom charts: server core, default language, storage backend, evidence layer, web console, per-player language, total reports, open reports and report category count. Every chart callback reads only thread-safe in-memory state and never touches the disk. Both the switch and the id are editable in `config.yml` and in the in-game config editor, and take effect on `/reports reload`; when disabled, the entry point returns after a single switch check without constructing a client.
+
+**新增**
+- 新增 `MetricsService`：封装 bStats 客户端的启动、关闭与热重载，任何 bStats 异常都被捕获并降级为一条警告，不影响插件启动。
+- 新增 9 个自定义图表：`server_core`、`plugin_language`、`report_storage`、`evidence_layer`、`web_console`、`per_player_language`、`reports_total`、`reports_open`、`report_categories`。
+- 新增 `PluginConfig.Metrics` 记录类型与 `config.yml` 的 `metrics` 段。
+
+**优化**
+- 遥测开关与插件 ID 均未变化时，`/reports reload` 不重建客户端，保留既有上报会话与计时器。
+- 服务端核心标签在服务构造时解析一次并缓存，图表回调不再重复做反射探测。
+
+**配置**
+- 新增 `metrics.enabled`（默认 `true`）与 `metrics.service-id`（默认 `0`，表示尚未在 bstats.org 注册）。
+- 两个键均可在游戏内配置编辑器中查看与修改，并补齐 `zh_CN` / `en_US` 的标签、说明与分区文案。
+
+**安全**
+- 不采集玩家名、IP、举报内容或任何业务数据；`metrics.enabled=false` 或 `service-id=0` 时不产生任何网络请求。
+- 所有 bStats 调用包裹在 `catch (Throwable)` 中，遥测故障不会中断插件启动或关闭流程。
+
+**测试**
+- 新增 `MetricsConfigTest`：覆盖默认值、开关与 ID 的组合、负数 ID 归零、配置解析与配置编辑器键注册。
+- `./gradlew test build` 全绿，新增测试单独运行通过。
+
+**构建**
+- `build.gradle.kts` 新增 `org.bstats:bstats-bukkit:3.2.1` 依赖，并在 `shadowJar` 中增加 `org.bstats` → `com.reportdesk.libs.bstats` 重定位。
+
 ### 修复：队列为空时点击"下一个待处理"导致 GUI 关闭（修复，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了队列为空时点击"下一个待处理"会直接关闭管理界面、并在聊天栏输出"当前没有待处理的举报"的问题。此前管理主页的"下一个待处理"（槽位 21）与举报队列工具栏的"下一个待处理"（槽位 16）始终按可点击按钮渲染，命中空队列时只向聊天栏发送一条提示；在基岩版（Geyser）等"收到聊天消息即关闭当前容器"的客户端上，这条聊天消息会把玩家直接踢出 GUI，表现为面板自行关闭。现在两处按钮统一改用 `GuiService#hasNextPending(openCount)` 这一纯函数判定可用性：队列为空时渲染为灰色卡片并显示本地化的不可用原因，点击时仅播放错误音效、保持在当前界面；队列中只要存在 OPEN 或 CLAIMED 举报即恢复为可点击按钮。举报详情页的"下一个待处理"点击路径同样改为保留当前详情面板而非发送聊天消息。本版本同时新增针对该可用性规则的单元测试，防止队列为空时按钮再次被错误地渲染为可用。

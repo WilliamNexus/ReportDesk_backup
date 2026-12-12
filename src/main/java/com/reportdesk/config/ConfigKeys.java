@@ -343,7 +343,9 @@ public final class ConfigKeys {
           intKey("web-api.login-limit-per-minute", config -> config.webApi().loginLimitPerMinute()),
           intKey("web-api.max-body-bytes", config -> config.webApi().maxBodyBytes()),
           intKey("web-api.page-size", config -> config.webApi().pageSize()),
-          intKey("web-api.snapshot-limit", config -> config.webApi().snapshotLimit()));
+          intKey("web-api.snapshot-limit", config -> config.webApi().snapshotLimit()),
+          bool("metrics.enabled", config -> config.metrics().enabled()),
+          intKey("metrics.service-id", config -> config.metrics().serviceId()));
 
   private ConfigKeys() {}
 

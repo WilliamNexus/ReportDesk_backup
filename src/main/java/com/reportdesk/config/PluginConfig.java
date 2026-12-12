@@ -49,7 +49,8 @@ public record PluginConfig(
     BedrockForms bedrockForms,
     Language languageSettings,
     PostProcess postProcess,
-    com.reportdesk.web.WebApiConfig webApi) {
+    com.reportdesk.web.WebApiConfig webApi,
+    Metrics metrics) {
 
   public PluginConfig {
 
@@ -70,6 +71,8 @@ public record PluginConfig(
     postProcess = postProcess == null ? defaultPostProcess() : postProcess;
 
     webApi = webApi == null ? com.reportdesk.web.WebApiConfig.disabled() : webApi;
+
+    metrics = metrics == null ? Metrics.disabled() : metrics;
   }
 
   /** Convenience accessor for the optional browser console settings. */
@@ -515,6 +518,36 @@ public record PluginConfig(
   }
 
   public record BedrockForms(boolean enabled) {}
+
+  /**
+   * bStats anonymous telemetry (https://bstats.org).
+   *
+   * <p>The switch follows the bStats ecosystem convention and is on by default, but the client
+   * stays completely idle until a real plugin id is configured: bStats issues that id only after
+   * the plugin is registered on its website, so it cannot be guessed or defaulted.
+   *
+   * @param enabled master switch; {@code false} never constructs the bStats client at all
+   * @param serviceId bStats plugin id, {@code 0} while the plugin is not registered yet
+   */
+  public record Metrics(boolean enabled, int serviceId) {
+
+    public Metrics {
+
+      serviceId = Math.max(0, serviceId);
+    }
+
+    /** Safe state used when the {@code metrics} section is missing. */
+    public static Metrics disabled() {
+
+      return new Metrics(false, 0);
+    }
+
+    /** True only when telemetry is switched on and a real bStats plugin id is configured. */
+    public boolean active() {
+
+      return enabled && serviceId > 0;
+    }
+  }
 
   private static String blankTo(String value, String fallback) {
 

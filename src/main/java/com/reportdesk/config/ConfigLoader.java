@@ -119,6 +119,8 @@ public final class ConfigLoader {
 
     ConfigSource webApi = root.section("web-api");
 
+    ConfigSource metrics = root.section("metrics");
+
     ConfigSource smartRoot = root.section("smart-priority");
 
     ConfigSource smartWeights = smartRoot.section("weights");
@@ -417,6 +419,12 @@ public final class ConfigLoader {
 
     WebApiConfig webApiSettings = readWebApi(webApi);
 
+    // bStats telemetry: on by default (bStats convention), but idle until a real plugin id is
+    // configured. A negative id is clamped to 0 so a typo can never turn into an invalid request.
+    PluginConfig.Metrics metricsSettings =
+        new PluginConfig.Metrics(
+            bool(metrics, "enabled", true), integer(metrics, "service-id", 0, 0, 1_000_000));
+
     return new PluginConfig(
         serverName,
         language,
@@ -436,7 +444,8 @@ public final class ConfigLoader {
         bedrockFormsSettings,
         languageSettings,
         postProcessSettings,
-        webApiSettings);
+        webApiSettings,
+        metricsSettings);
   }
 
   /**

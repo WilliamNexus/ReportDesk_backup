@@ -28,6 +28,11 @@ dependencies {
     implementation("net.kyori:adventure-text-serializer-plain:4.23.0")
     implementation("com.google.code.gson:gson:2.11.0")
 
+    // bStats anonymous telemetry. Shaded and relocated: bStats refuses to start when its
+    // classes still live under org.bstats (a copied-but-unrelocated jar), and relocation also
+    // keeps two plugins that bundle different bStats versions from colliding.
+    implementation("org.bstats:bstats-bukkit:3.2.1")
+
     testImplementation("org.spigotmc:spigot-api:1.20.1-R0.1-SNAPSHOT")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -75,6 +80,7 @@ tasks.shadowJar {
     archiveClassifier.set("")
     relocate("net.kyori", "com.reportdesk.libs.kyori")
     relocate("com.google.gson", "com.reportdesk.libs.gson")
+    relocate("org.bstats", "com.reportdesk.libs.bstats")
     mergeServiceFiles()
     manifest {
         attributes(
