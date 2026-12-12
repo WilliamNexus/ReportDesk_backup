@@ -132,9 +132,17 @@ public final class WebApiServer {
   private final Listener listener = new Listener();
 
   public WebApiServer(ReportDeskPlugin plugin, WebApiConfig config) {
+    this(plugin, config, new WebAuth(config));
+  }
+
+  /**
+   * Creates a listener around an existing authenticator. Reusing the authenticator when the
+   * listener is rebuilt keeps browser sessions and the generated temporary password alive.
+   */
+  public WebApiServer(ReportDeskPlugin plugin, WebApiConfig config, WebAuth auth) {
     this.plugin = plugin;
     this.config = config;
-    this.auth = new WebAuth(config);
+    this.auth = auth;
     this.sse = new WebSseHub(plugin::warning);
     this.turnstileClient =
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -219,7 +227,8 @@ public final class WebApiServer {
     if (!running.compareAndSet(true, false)) {
       return;
     }
-    auth.invalidateAll();
+    // Sessions deliberately survive a listener rebuild: the plugin reuses this authenticator for
+    // the new server. They are revoked once, on plugin disable, by ReportDeskPlugin#onDisable.
     sseWrites.shutdownNow();
     sse.close();
     try {
@@ -237,6 +246,11 @@ public final class WebApiServer {
 
   public boolean running() {
     return running.get();
+  }
+
+  /** Returns the authenticator shared with the plugin across listener rebuilds. */
+  public WebAuth auth() {
+    return auth;
   }
 
   public int clientCount() {

@@ -24,7 +24,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,7 +76,8 @@ public final class WebAuth {
 
   private final SecureRandom random = new SecureRandom();
 
-  private final Map<String, WebApiConfig.WebAccount> accounts = new LinkedHashMap<>();
+  /** Concurrency-safe: config reloads may swap accounts while HTTP workers are logging in. */
+  private final Map<String, WebApiConfig.WebAccount> accounts = new ConcurrentHashMap<>();
 
   private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
 
@@ -88,8 +88,8 @@ public final class WebAuth {
   /** Short-lived, single-purpose tokens used only by the read-only SSE stream. */
   private final ConcurrentHashMap<String, Session> streamTokens = new ConcurrentHashMap<>();
 
-  /** Generated when no config account exists; kept only as a digest. */
-  private String bootstrapPasswordHash = "";
+  /** Generated when no config account exists; kept only as a digest across listener rebuilds. */
+  private volatile String bootstrapPasswordHash = "";
 
   public WebAuth(WebApiConfig config) {
     this(config, System::currentTimeMillis);
@@ -116,19 +116,72 @@ public final class WebAuth {
     if (!accounts.isEmpty()) {
       return null;
     }
+    if (!bootstrapPasswordHash.isEmpty()) {
+      // The listener is being rebuilt after a reload (e.g. saving config from the web panel).
+      // Reinstall the same temporary account instead of generating a new password - otherwise the
+      // console notice and credentials file would go stale and every browser would be logged out.
+      installBootstrapAccount();
+      return null;
+    }
     byte[] bytes = new byte[18];
     random.nextBytes(bytes);
     String password = base36(bytes);
     bootstrapPasswordHash = digest(password);
+    installBootstrapAccount();
+    return password;
+  }
+
+  /**
+   * Applies accounts from a reloaded config while keeping live sessions and the generated password.
+   *
+   * <p>Called on every listener rebuild. When the config still has no accounts the temporary admin
+   * is restored from its stored digest, so a reload never rotates the password. When permanent
+   * accounts are configured the temporary digest is dropped, so the stale credentials file can be
+   * removed by the plugin.
+   */
+  public void syncAccounts(List<WebApiConfig.WebAccount> configured) {
+    boolean wasTemporary = !bootstrapPasswordHash.isEmpty();
+    accounts.clear();
+    if (configured != null) {
+      for (WebApiConfig.WebAccount account : configured) {
+        if (account.valid()) {
+          accounts.put(account.username(), account);
+        }
+      }
+    }
+    if (!accounts.isEmpty()) {
+      if (wasTemporary) {
+        // Permanent credentials replace a password that was never meant to outlive the session;
+        // its full-permission sessions must not survive the switch.
+        revokeSessionsOf("admin");
+      }
+      bootstrapPasswordHash = "";
+      return;
+    }
+    if (!bootstrapPasswordHash.isEmpty()) {
+      installBootstrapAccount();
+    }
+  }
+
+  private void revokeSessionsOf(String username) {
+    sessions.values().removeIf(session -> session.username().equals(username));
+    streamTokens.values().removeIf(session -> session.username().equals(username));
+  }
+
+  /** True while the generated admin account (rather than a configured one) is in use. */
+  public boolean temporaryAccount() {
+    return !bootstrapPasswordHash.isEmpty();
+  }
+
+  private void installBootstrapAccount() {
     accounts.put(
         "admin",
         new WebApiConfig.WebAccount(
             "admin", bootstrapPasswordHash, WebApiConfig.BOOTSTRAP_PERMISSIONS));
-    return password;
   }
 
   public List<String> usernames() {
-    return List.copyOf(accounts.keySet());
+    return accounts.keySet().stream().sorted().toList();
   }
 
   public LoginResponse login(String username, String password, String remoteKey) {

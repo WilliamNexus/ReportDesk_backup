@@ -150,6 +150,9 @@ public final class ReportDeskPlugin extends JavaPlugin {
 
   private volatile WebApiServer webApiServer;
 
+  /** Shared across listener rebuilds so a config reload cannot log out browser sessions. */
+  private volatile com.reportdesk.web.WebAuth webAuth;
+
   /** Temporary admin password notice, kept in memory so admins joining later still see it. */
   private volatile com.reportdesk.web.WebBootstrapNotice webBootstrapNotice;
 
@@ -313,6 +316,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
       webApiServer.stop();
 
       webApiServer = null;
+    }
+
+    if (webAuth != null) {
+      webAuth.invalidateAll();
+      webAuth = null;
     }
 
     if (metricsService != null) {
@@ -506,6 +514,7 @@ public final class ReportDeskPlugin extends JavaPlugin {
     }
 
     if (config == null || !config.webApi().enabled()) {
+      webAuth = null;
       webBootstrapNotice = null;
       deleteBootstrapCredentialsAsync();
       getLogger()
@@ -515,30 +524,41 @@ public final class ReportDeskPlugin extends JavaPlugin {
       return;
     }
 
-    WebApiServer server = new WebApiServer(this, config.webApi());
+    com.reportdesk.web.WebApiConfig webConfig = config.webApi();
+    com.reportdesk.web.WebAuth auth =
+        webAuth != null ? webAuth : new com.reportdesk.web.WebAuth(webConfig);
+    // A reload may have edited accounts: apply them without dropping live sessions.
+    auth.syncAccounts(webConfig.users());
+    WebApiServer server = new WebApiServer(this, webConfig, auth);
     String generated = server.start();
     webApiServer = server;
+    webAuth = auth;
 
     com.reportdesk.web.WebBootstrapNotice notice =
         com.reportdesk.web.WebBootstrapNotice.of(generated);
-    webBootstrapNotice = notice;
-    if (notice == null) {
-      // Permanent accounts are configured: drop any stale clear-text credentials file so the old
-      // temporary password cannot linger on disk. Off-main-thread; best effort.
-      deleteBootstrapCredentialsAsync();
+    if (notice != null) {
+      // A brand-new temporary password: show it once and refresh the credentials file.
+      webBootstrapNotice = notice;
+      String bind = webConfig.bind();
+      String url =
+          "http://"
+              + ("0.0.0.0".equals(bind) || bind.isBlank() ? "127.0.0.1" : bind)
+              + ":"
+              + webConfig.port();
+      for (String line : notice.consoleLines(url)) {
+        getLogger().warning(line);
+      }
+      writeBootstrapCredentialsAsync(notice, url);
       return;
     }
-
-    String bind = config.webApi().bind();
-    String url =
-        "http://"
-            + ("0.0.0.0".equals(bind) || bind.isBlank() ? "127.0.0.1" : bind)
-            + ":"
-            + config.webApi().port();
-    for (String line : notice.consoleLines(url)) {
-      getLogger().warning(line);
+    if (auth.temporaryAccount()) {
+      // Rebuilt with the existing generated password: keep the notice and credentials file,
+      // otherwise the password the admin already used would be replaced under them.
+      return;
     }
-    writeBootstrapCredentialsAsync(notice, url);
+    // Permanent accounts are configured: drop any stale clear-text credentials file.
+    webBootstrapNotice = null;
+    deleteBootstrapCredentialsAsync();
   }
 
   /** Returns the current temporary-login notice, or {@code null} when accounts are configured. */

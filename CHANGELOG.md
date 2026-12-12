@@ -11,6 +11,33 @@
 
 ### 1.0.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：Web 控制台保存配置后被强制登出、临时密码被轮换（2026-12-12）
+
+ReportDesk 1.0.0（未发布）修复了浏览器控制台在配置重载后立即掉线的问题。此前在面板中点击「保存配置」会调用 `/api/config/reload`，插件随即重建 Web 监听服务器：旧的 `WebApiServer.stop()` 无条件调用 `auth.invalidateAll()` 清空全部登录会话，而 `start()` 又通过 `ensureBootstrapAccount()` 重新生成随机管理员密码并再次向控制台打印横幅。结果是用户刚用控制台临时密码登录，几十秒后就因会话失效被前端 `forceLogout()` 登出，控制台同时出现一个全新的密码、磁盘上的凭据文件被覆盖，必须重新登录才能继续操作。本次让配置重载复用同一个 `WebAuth` 实例：`WebAuth.syncAccounts()` 在不触碰在线会话的前提下套用新配置账号，临时密码只在首次生成、重载时原样复用；`WebApiServer.stop()` 不再清空会话，真正的会话撤销只在插件关闭时执行一次。凭据文件与新密码横幅只在首次生成时输出，避免已发出的密码突然失效。从临时账号切换到固定账号时，旧的全权会话会被主动撤销，防止权限残留。
+
+ReportDesk 1.0.0 (unreleased) fixes the browser console dropping the user's session immediately after a config save. Previously, clicking "Save" in the panel called `/api/config/reload`, which rebuilt the web listener: the old `WebApiServer.stop()` unconditionally called `auth.invalidateAll()` to drop every login session, while `start()` called `ensureBootstrapAccount()` again to mint a fresh random admin password and print another console banner. A user who had just logged in with the temporary password was therefore logged out moments later when the frontend saw a 401 and called `forceLogout()`; the console showed a new password, the on-disk credentials file was overwritten, and another login was required. The listener now reuses one `WebAuth` instance across rebuilds: `WebAuth.syncAccounts()` applies configured accounts without touching live sessions, the temporary password is generated once and reused on reload, and `WebApiServer.stop()` no longer revokes sessions - revocation happens once on plugin disable. The password banner and credentials file are written only when a password is actually generated, so previously issued credentials stay valid. Switching from the temporary account to permanent accounts explicitly revokes the old full-permission sessions to avoid leftover privileges.
+
+**修复**
+- `WebAuth` 新增 `syncAccounts(List<WebAccount>)`：配置重载时在不清除在线会话的前提下替换账号集合；配置仍为空时从已保存的摘要恢复临时管理员，不再生成新密码。
+- `WebAuth.ensureBootstrapAccount()`：已有临时密码摘要时原样复用 admin 账号并返回 `null`，不再轮换密码、不再触发新的控制台横幅与凭据文件写入。
+- `WebApiServer.stop()`：移除 `auth.invalidateAll()`，浏览器会话在监听器重建后继续有效；新增 `auth()` 访问器供插件层统一管理。
+- `ReportDeskPlugin.startWebApi()`：重建时复用现有 `WebAuth`，仅在首次生成密码时打印横幅并写凭据文件；固定账号模式仍删除过期凭据文件，禁用控制台时清空认证状态。
+- `ReportDeskPlugin.onDisable()`：插件关闭时统一调用 `webAuth.invalidateAll()`，保留原本的会话撤销语义。
+
+**优化**
+- `WebAuth` 账号表改为 `ConcurrentHashMap`，支持重载线程与 HTTP 登录线程并发访问；`usernames()` 排序输出保持稳定。
+
+**安全**
+- 从临时管理员切换到 `web-api.accounts` 固定账号时，主动撤销临时账号遗留的全权会话与 SSE 流令牌，避免旧会话在权限切换后继续有效。
+- 固定账号会话在配置重载后继续有效，不会因无关配置变更被强制重新登录。
+
+**测试**
+- 新增 `WebAuthSessionContinuityTest` 四个用例：重载复用临时密码、重载保留浏览器会话与 SSE 令牌、切换固定账号撤销临时会话、固定账号会话跨重载保留。
+- `./gradlew test build` 全绿（442 项测试 0 失败）。
+
+**配置**
+- 未新增或修改配置项；会话与临时密码的生命周期调整属于内部行为修复，不受 config.yml 阈值影响。
+
 ### 修复：客户端语言自动检测在切换语言 / 晚到 locale 时不跟随（2026-12-12）
 
 ReportDesk 1.0.0（未发布）修复了「按玩家客户端语言自动切换界面语言」功能在真实服务端上不好用的问题。此前语言只在玩家进服那一刻和 `PlayerLocaleChangeEvent` 触发时被探测并写入缓存，`messagesFor()` 又只读取缓存：当客户端的语言信息包晚于 `PlayerJoinEvent` 到达、或内核未可靠触发语言变更事件时，玩家切换客户端语言后缓存会一直停留在旧值（或从未填充），整个会话都显示错误语言，且没有任何自愈机会。进服后的延迟复检还使用了 `Bukkit.getScheduler().runTaskLater`，在 Folia 区域线程模型下并不可靠。本次把玩家侧消息查找改为带节流的自愈查找 `resolveIfStale()`：在节流窗口内直接返回缓存，窗口到期后重新探测客户端语言并覆盖缓存，使下一次命令或 GUI 打开即可纠正晚到或已切换的语言，同时避免高频 GUI 渲染反复触发反射探测；进服复检改用项目已有的区域感知调度器 `TaskScheduler.forPlayer()`，在 Folia 上运行于玩家所属区域线程、在 Paper 上退回主线程。修复过程中还发现：探测到不受支持的语言时会连探测时间戳一起清除，令节流失效——现改为只清除语言缓存、保留节流时间戳。
