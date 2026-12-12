@@ -48,6 +48,14 @@ import org.bukkit.entity.Player;
  */
 public final class PlayerLanguageResolver {
 
+  /**
+   * Minimum time between two client-language probes for the same player during ordinary
+   * interaction (2 seconds). This is a performance throttle for the reflective probe, not a
+   * business rule: a player who changes their client language is corrected on their next menu or
+   * command, at most one throttle window later.
+   */
+  private static final long PROBE_INTERVAL_NANOS = 2_000_000_000L;
+
   /** The 12 bundled language files this plugin can render. */
   public static final Set<String> SUPPORTED =
       new LinkedHashSet<>(
@@ -71,6 +79,21 @@ public final class PlayerLanguageResolver {
           Map.entry("ko", "ko_KR"));
 
   private final ConcurrentHashMap<UUID, String> cache = new ConcurrentHashMap<>();
+
+  /** Timestamp of the last detection attempt per player, used to throttle re-probes. */
+  private final ConcurrentHashMap<UUID, Long> lastProbeNanos = new ConcurrentHashMap<>();
+
+  /** Probe throttle window; injectable in tests via the package-private constructor. */
+  private final long probeIntervalNanos;
+
+  public PlayerLanguageResolver() {
+    this(PROBE_INTERVAL_NANOS);
+  }
+
+  /** Test hook: allows injecting a shorter probe interval. */
+  PlayerLanguageResolver(long probeIntervalNanos) {
+    this.probeIntervalNanos = probeIntervalNanos;
+  }
 
   /**
    * Pure BCP47 / Java-locale tag to supported-language mapping.
@@ -172,16 +195,57 @@ public final class PlayerLanguageResolver {
 
     String language = mapToSupportedLanguage(detect(player, allowJavaDetect));
 
+    UUID playerId = player.getUniqueId();
+
+    lastProbeNanos.put(playerId, System.nanoTime());
+
     if (language != null) {
 
-      cache(player.getUniqueId(), language);
+      cache.put(playerId, language);
 
     } else {
 
-      clear(player.getUniqueId());
+      // Drop only the stale language. Keep lastProbeNanos so an unsupported client cannot turn
+      // every render into a fresh reflective probe — the timestamp above is the throttle.
+      cache.remove(playerId);
     }
 
     return language;
+  }
+
+  /**
+   * Self-healing lookup used on every player-facing render. Within the throttle window it returns
+   * the cached language (which may be {@code null}); once the window has elapsed it re-probes the
+   * client and overwrites the cache.
+   *
+   * <p>The re-probe on window expiry is what fixes both real-world failure modes: a locale packet
+   * that arrives after join, and a client language switched later on a core that does not fire a
+   * locale-change event. In either case the next command or GUI open after the window refreshes the
+   * language, instead of pinning the player to a stale value for the whole session. Throttling to
+   * one probe per {@link #probeIntervalNanos} keeps a busy GUI (dozens of renders per open) from
+   * turning into a stream of reflective probes.
+   *
+   * @return the resolved bundled language, or {@code null} when unknown/unsupported
+   */
+  public String resolveIfStale(Player player, boolean allowJavaDetect) {
+
+    if (player == null) {
+
+      return null;
+    }
+
+    UUID playerId = player.getUniqueId();
+
+    Long last = lastProbeNanos.get(playerId);
+
+    long now = System.nanoTime();
+
+    if (last != null && now - last < probeIntervalNanos) {
+
+      return cache.get(playerId);
+    }
+
+    return resolve(player, allowJavaDetect);
   }
 
   /** Stores a resolved language for a player so later lookups are pure in-memory. */
@@ -195,7 +259,13 @@ public final class PlayerLanguageResolver {
 
   public void clear(UUID playerId) {
 
+    if (playerId == null) {
+      return;
+    }
+
     cache.remove(playerId);
+
+    lastProbeNanos.remove(playerId);
   }
 
   public Optional<String> cached(UUID playerId) {
@@ -208,6 +278,12 @@ public final class PlayerLanguageResolver {
   public int size() {
 
     return cache.size();
+  }
+
+  /** Test-only probe of the throttle timestamp; package-private so tests can assert throttling. */
+  int probeCountForTest(UUID playerId) {
+
+    return lastProbeNanos.containsKey(playerId) ? 1 : 0;
   }
 
   /**

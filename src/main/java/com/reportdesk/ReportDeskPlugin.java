@@ -1191,14 +1191,18 @@ public final class ReportDeskPlugin extends JavaPlugin {
    * the player's client language was resolved on join, returns that player's language cache;
    * otherwise (console, unsupported or undetectable language, detection off) the server default.
    *
-   * <p>Pure in-memory: it only reads the {@code languageCache} and the join-time resolver cache,
-   * never performs file IO on the calling (main) thread.
+   * <p>Pure in-memory and self-healing: it reads the {@code languageCache} and re-probes the
+   * client language on a throttled basis when no language is cached yet, so a locale packet that
+   * arrived after join is picked up on the first command or GUI open. It never performs file IO on
+   * the calling (main) thread.
    */
   public Messages messagesFor(CommandSender sender) {
 
     if (sender instanceof Player player && config().languageSettings().perPlayerEnabled()) {
 
-      String language = playerLanguageResolver.cached(player.getUniqueId()).orElse(null);
+      String language =
+          playerLanguageResolver.resolveIfStale(
+              player, config().languageSettings().detectJava());
 
       if (language != null) {
 

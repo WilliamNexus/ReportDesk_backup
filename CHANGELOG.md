@@ -11,6 +11,32 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：客户端语言自动检测在切换语言 / 晚到 locale 时不跟随（2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了「按玩家客户端语言自动切换界面语言」功能在真实服务端上不好用的问题。此前语言只在玩家进服那一刻和 `PlayerLocaleChangeEvent` 触发时被探测并写入缓存，`messagesFor()` 又只读取缓存：当客户端的语言信息包晚于 `PlayerJoinEvent` 到达、或内核未可靠触发语言变更事件时，玩家切换客户端语言后缓存会一直停留在旧值（或从未填充），整个会话都显示错误语言，且没有任何自愈机会。进服后的延迟复检还使用了 `Bukkit.getScheduler().runTaskLater`，在 Folia 区域线程模型下并不可靠。本次把玩家侧消息查找改为带节流的自愈查找 `resolveIfStale()`：在节流窗口内直接返回缓存，窗口到期后重新探测客户端语言并覆盖缓存，使下一次命令或 GUI 打开即可纠正晚到或已切换的语言，同时避免高频 GUI 渲染反复触发反射探测；进服复检改用项目已有的区域感知调度器 `TaskScheduler.forPlayer()`，在 Folia 上运行于玩家所属区域线程、在 Paper 上退回主线程。修复过程中还发现：探测到不受支持的语言时会连探测时间戳一起清除，令节流失效——现改为只清除语言缓存、保留节流时间戳。
+
+ReportDesk 1.3.0 (unreleased) fixes the per-player client-language auto-detection feature not following the player's language in real server conditions. Previously the language was probed only at join and on `PlayerLocaleChangeEvent`, while `messagesFor()` read the cache exclusively: when the client's locale packet arrived after `PlayerJoinEvent`, or the core did not reliably fire a locale-change event, a player who switched client language kept a stale (or empty) cache for the whole session with no way to recover. The join-time recheck also used `Bukkit.getScheduler().runTaskLater`, which is unreliable under Folia's region-threaded model. Player-facing lookups now go through a throttled self-healing lookup `resolveIfStale()`: within the throttle window the cache is returned directly, and once the window elapses the client language is re-probed and overwrites the cache, so the next command or GUI open corrects a late or switched language without letting busy GUI rendering cause repeated reflective probes. The join recheck now uses the existing region-aware `TaskScheduler.forPlayer()`, running on the player's owning region thread on Folia and falling back to the main thread on Paper. The work also uncovered that probing an unsupported language cleared the throttle timestamp along with the language, defeating the throttle; it now clears only the language cache and keeps the timestamp.
+
+**修复**
+- `PlayerLanguageResolver` 新增带节流的自愈查找 `resolveIfStale(Player, boolean)`：节流窗口内返回缓存（可为 null），窗口到期后强制重新探测并覆盖缓存，纠正晚到 locale 与已切换语言；探测不支持的语言时只清语言缓存、保留节流时间戳。
+- `ReportDeskPlugin.messagesFor()`：由纯缓存读取 `cached()` 改为 `resolveIfStale()`，玩家每次打开 GUI / 执行命令都能自动刷新语言，无需依赖事件可靠性。
+- `PlayerSessionListener.onJoin()`：语言复检从 `Bukkit.getScheduler().runTaskLater` 改为 `plugin.taskScheduler().forPlayer()`，兼容 Folia 区域线程；移除不再适用的 40 tick 延迟常量与 Bukkit 调度依赖。
+
+**优化**
+- 探测节流（2 秒窗口）保证一个繁忙的 GUI（单次打开数十次渲染）最多触发一次反射探测，避免性能回退。
+- 玩家退出时 `clear()` 同时清除语言缓存与探测时间戳，避免残留状态。
+
+**测试**
+- `PlayerLanguageResolverTest` 新增 3 个用例：节流窗口到期后重新探测并刷新陈旧语言、不支持语言的探测被正确节流、退出清理同时清除语言与探测状态；使用动态代理模拟 `Player.getLocale()` / `getUniqueId()`。
+- 新增 `ClientLanguageHealingTest` 源码守卫：确保 `messagesFor()` 走 `resolveIfStale()` 自愈路径、进服复检走区域感知调度且不再使用 legacy scheduler。
+- `./gradlew test build` 全绿（438 项测试 0 失败）。
+
+**配置**
+- 未新增或修改配置项；节流窗口为内部性能保护常量而非业务阈值，不受 config.yml 影响。
+
+**安全**
+- 未改变权限、限流、输入校验与异步存储逻辑；本次仅调整客户端语言探测与刷新时机。
+
 ### 修复：玩家举报在 Paper/Folia 1.21 上点分类无反应、管理面板无法打开（NoSuchFieldError，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了一个导致 1.21 服务端上玩家举报流程与管理面板整体失效的严重兼容性缺陷。`GuiService.accentItem()` 通过静态字段 `Enchantment.DURABILITY` 给主操作按钮加附魔辉光；该字段在 Bukkit 1.20.5 附魔系统数据化改造后被移除，插件虽针对 1.20.1 API 编译通过，但在 Paper/Folia 1.21.11 上读取该字段会在运行时抛出 `NoSuchFieldError`。玩家举报时在分类选择页点击任一分类会进入 `openConfirm()`，其提交按钮调用 `accentItem()` 并抛错，异常发生在 `openInventory()` 之前，确认页因此始终无法打开，表现为「点任意分类都没有任何反应」；管理员执行 `/reportdesk` 打开主面板同样因 `accentItem()` 抛错而失败。本次改为按命名空间键（`unbreaking`）解析附魔，并把辉光逻辑包裹在防御性异常处理中，任何版本差异都只会让按钮失去辉光视觉效果，而不会再中断 GUI。

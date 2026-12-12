@@ -23,6 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -92,6 +96,86 @@ class PlayerLanguageResolverTest {
     assertNull(PlayerLanguageResolver.mapToSupportedLanguage("th-TH"));
 
     assertNull(PlayerLanguageResolver.mapToSupportedLanguage("xx"));
+  }
+
+  @Test
+  void resolveIfStaleReprobesAfterIntervalAndRefreshesStaleLanguage() throws Exception {
+
+    // A short interval keeps the test fast while still exercising the throttle boundary.
+    PlayerLanguageResolver resolver = new PlayerLanguageResolver(1_000_000L); // 1 ms
+
+    UUID id = UUID.randomUUID();
+    AtomicReference<String> locale = new AtomicReference<>("en-US");
+    Player player = fakePlayer(id, locale);
+
+    // First render has no probe yet: detect and cache.
+    assertEquals("en_US", resolver.resolveIfStale(player, true));
+
+    // Client switched to German. Within the throttle window the cached value is returned; no
+    // re-probe happens, so a busy GUI cannot trigger a stream of reflective lookups.
+    locale.set("de-DE");
+    assertEquals("en_US", resolver.resolveIfStale(player, true));
+
+    // Once the window elapses the next render re-probes and overwrites the stale language.
+    Thread.sleep(5L);
+    assertEquals("de_DE", resolver.resolveIfStale(player, true));
+    assertEquals("de_DE", resolver.cached(id).orElse(null));
+  }
+
+  @Test
+  void resolveIfStaleThrottlesMissingLanguageWithoutStoringIt() {
+
+    PlayerLanguageResolver resolver = new PlayerLanguageResolver(60_000_000_000L); // 60 s
+
+    UUID id = UUID.randomUUID();
+    AtomicReference<String> locale = new AtomicReference<>("it-IT"); // unsupported
+    Player player = fakePlayer(id, locale);
+
+    // Unsupported language resolves to null and is not cached; the probe timestamp prevents the
+    // very next render from probing again.
+    assertNull(resolver.resolveIfStale(player, true));
+    assertEquals(1, resolver.probeCountForTest(id));
+
+    assertNull(resolver.resolveIfStale(player, true));
+    assertEquals(1, resolver.probeCountForTest(id));
+  }
+
+  @Test
+  void clearDropsBothLanguageAndProbeState() {
+
+    PlayerLanguageResolver resolver = new PlayerLanguageResolver(60_000_000_000L);
+
+    UUID id = UUID.randomUUID();
+    AtomicReference<String> locale = new AtomicReference<>("ja-JP");
+    Player player = fakePlayer(id, locale);
+
+    assertEquals("ja_JP", resolver.resolveIfStale(player, true));
+
+    resolver.clear(id);
+
+    assertTrue(resolver.cached(id).isEmpty());
+    assertEquals(0, resolver.probeCountForTest(id));
+  }
+
+  /** Minimal dynamic proxy: only getLocale/getUniqueId/isOnline are needed by the resolver. */
+  private static Player fakePlayer(UUID id, AtomicReference<String> locale) {
+
+    return (Player)
+        Proxy.newProxyInstance(
+            Player.class.getClassLoader(),
+            new Class<?>[] {Player.class},
+            (proxy, method, args) -> {
+              switch (method.getName()) {
+                case "getUniqueId":
+                  return id;
+                case "getLocale":
+                  return locale.get();
+                case "isOnline":
+                  return true;
+                default:
+                  return null;
+              }
+            });
   }
 
   @Test

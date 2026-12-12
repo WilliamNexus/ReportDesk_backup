@@ -21,7 +21,6 @@ package com.reportdesk.listener;
 
 import com.reportdesk.ReportDeskPlugin;
 import java.util.UUID;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -36,13 +35,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * high-frequency event.
  */
 public final class PlayerSessionListener implements Listener {
-
-  /**
-   * How long after join the client language is re-read once. The client-information packet that
-   * carries the locale can be processed just after {@link PlayerJoinEvent} on some cores, so the
-   * join-time read alone may still see the default value.
-   */
-  private static final long LOCALE_RECHECK_TICKS = 40L;
 
   private final ReportDeskPlugin plugin;
 
@@ -65,17 +57,21 @@ public final class PlayerSessionListener implements Listener {
       // and the player falls back to the server default language.
       resolveLanguage(player);
 
-      // Re-read shortly after join: see LOCALE_RECHECK_TICKS.
-      Bukkit.getScheduler()
-          .runTaskLater(
-              plugin,
+      // Re-read shortly after join through the region-aware scheduler: the client-information
+      // packet carrying the locale can be processed just after PlayerJoinEvent on some cores, so
+      // the join-time read alone may still see the default value. forPlayer is Folia-safe (runs on
+      // the owning region thread) and degrades to the main thread on Paper. A further safety net
+      // lives in PlayerLanguageResolver#resolveIfStale on every command / GUI open.
+      UUID playerId = player.getUniqueId();
+      plugin.taskScheduler()
+          .forPlayer(
+              playerId,
               () -> {
                 if (player.isOnline() && plugin.config().languageSettings().perPlayerEnabled()) {
 
                   resolveLanguage(player);
                 }
-              },
-              LOCALE_RECHECK_TICKS);
+              });
     }
 
     // After the language is resolved, so the notice is rendered in the player's own language.
