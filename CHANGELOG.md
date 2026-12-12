@@ -11,6 +11,22 @@
 
 ### 1.0.0 更新一览（2026-11-21，持续更新中）
 
+### 文档：新增 docs/ 技术文档手册（2026-12-12）
+
+ReportDesk 1.0.0（未发布）在 `docs/` 目录新增一套面向服主、管理员、运维人员与二次开发者的技术文档手册，包含一份导航索引与 12 个专题章节，合计约 1500 行。手册内容完全基于当前源码、插件描述符、默认 `config.yml` 与资源文件编写，系统覆盖项目概览、快速上手、系统架构、领域模型与状态机、命令与权限、配置参考、存储与数据管理、Web 控制台与 HTTP API、开发者 API/事件/扩展、国际化、增强功能层与开发指南。文档详细记录了 WAL + 快照持久化、线程模型与 Folia 调度适配器、12 个生命周期事件与 6 类 SPI、`reports.json`/审计日志/证据等文件格式，以及全部增强功能默认关闭的设计红线，为部署、运维与扩展提供可验证的参考依据。
+
+ReportDesk 1.0.0 (unreleased) adds a technical documentation handbook under `docs/` for server owners, administrators, operators and plugin developers, consisting of a navigation index and 12 topic chapters totalling roughly 1,500 lines. The handbook is written entirely from the current source, plugin descriptors, default `config.yml` and bundled resources, and systematically covers project overview, getting started, system architecture, domain model and state machine, commands and permissions, configuration reference, storage and data management, the web console and HTTP API, the developer API/events/extensions, internationalisation, the enhancement layer and a development guide. It documents WAL-plus-snapshot persistence, the threading model and Folia scheduling adapter, the 12 lifecycle events and 6 SPI categories, the `reports.json`/audit-log/evidence file formats, and the design red line that all enhancements are off by default, providing a verifiable reference for deployment, operations and extension.
+
+**文档**
+- 新增 `docs/README.md` 作为手册导航索引，提供按角色阅读路线与文档约定。
+- 新增 `docs/01-overview.md` 至 `docs/12-development-guide.md` 共 12 个专题章节，全部内部链接已校验有效。
+
+**配置**
+- 未新增或修改任何配置项、业务阈值或运行时行为；本次为纯文档变更，所有阈值仍以 `config.yml` 与实际源码为准。
+
+**测试**
+- `./gradlew test build` 通过；本次为文档变更，不涉及代码行为。
+
 ### 修复：消息前缀在 Java 客户端原样显示 `<light_blue>` 标签（2026-12-12）
 
 ReportDesk 1.0.0（未发布）修复了所有聊天消息前缀在 Java 版客户端被原样显示为 `<light_blue>ReportDesk</light_blue> »` 的问题。根因是内置语言包的前缀使用了 MiniMessage 并不存在的颜色标签 `light_blue`：MiniMessage 4.23 对未知标签采取原样透传，渲染后的 legacy 字符串因此把 `<light_blue>`/`</light_blue>` 当作普通文本发给客户端，只有其中的 `<bold>` 与 `<dark_gray>` 被正确解析，导致「ReportDesk」显示为粗体白色而非浅蓝色。本次将 12 份语言包前缀改为受支持的 `aqua` 标签（渲染为 `§b`，视觉与预期一致），并在消息渲染层新增 `normalizeColorAliases()`：在 MiniMessage 反序列化前把遗留的 `light_blue` 标签归一化为 `aqua`，使服务器上未被 jar 覆盖的旧语言文件也能正确显示颜色、不再泄漏标签。该归一化幂等且只匹配完整标签 token，不影响普通文本与通过 unparsed 占位符插入的玩家输入。
