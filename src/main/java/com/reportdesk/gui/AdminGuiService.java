@@ -3769,6 +3769,22 @@ public final class AdminGuiService {
 
       case "config-editor" -> Material.COMPARATOR;
 
+      // Every section registered in ConfigKeys must have a distinct icon; otherwise the overview
+      // shows several identical PAPER stacks and reads as a random jumble.
+      case "language-detection" -> Material.WRITTEN_BOOK;
+
+      case "post-process" -> Material.DISPENSER;
+
+      case "bedrock-forms" -> Material.OAK_SIGN;
+
+      case "web-api" -> Material.ENDER_EYE;
+
+      case "metrics" -> Material.EMERALD;
+
+      case "update-check" -> Material.CLOCK;
+
+      case "smart-priority" -> Material.DIAMOND;
+
       default -> Material.PAPER;
     };
   }

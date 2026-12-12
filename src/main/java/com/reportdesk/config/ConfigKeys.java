@@ -20,6 +20,7 @@
 package com.reportdesk.config;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -382,7 +383,11 @@ public final class ConfigKeys {
       bySection.computeIfAbsent(section, ignored -> new ArrayList<>()).add(key);
     }
 
-    BY_PATH = Map.copyOf(byPath);
+    // Map.copyOf deliberately randomises iteration order on every JVM start (its immutable
+    // implementation salted-hashes the keys). sections() exposes BY_SECTION.keySet() directly to
+    // the admin config GUI, so using it here reshuffled the category icons on each server restart.
+    // An unmodifiable view over a LinkedHashMap keeps registration order and stays immutable.
+    BY_PATH = Collections.unmodifiableMap(new LinkedHashMap<>(byPath));
 
     Map<String, List<ConfigKey>> frozen = new LinkedHashMap<>(bySection.size());
 
@@ -391,7 +396,7 @@ public final class ConfigKeys {
       frozen.put(entry.getKey(), List.copyOf(entry.getValue()));
     }
 
-    BY_SECTION = Map.copyOf(frozen);
+    BY_SECTION = Collections.unmodifiableMap(frozen);
   }
 
   private static String sectionOf(String path) {
@@ -441,6 +446,9 @@ public final class ConfigKeys {
    */
   public static List<String> sections() {
 
+    // BY_SECTION is an unmodifiable LinkedHashMap view (see static initialiser), so this preserves
+    // the KEYS registration order and the admin GUI shows categories in a stable order on every
+    // server start instead of reshuffling with Map.copyOf's salted iteration.
     return new ArrayList<>(BY_SECTION.keySet());
   }
 

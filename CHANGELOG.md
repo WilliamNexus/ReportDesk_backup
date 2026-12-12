@@ -11,7 +11,27 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
-### 优化：首次启动的临时管理员密码改为多渠道醒目提醒（2026-12-12）
+### 修复：在线配置 GUI 分类顺序每次启动都随机变化（2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了游戏内在线配置的分类总览每次重启后顺序都像随机打乱的问题。`ConfigKeys` 在建立「分类 → 配置项」索引时使用了 `Map.copyOf`，而 JDK 的不可变 Map 实现会对键做加盐哈希，导致迭代顺序在每次 JVM 启动时都不同；在线配置页面直接展示该 Map 的 keySet，因此 18 个分类的排列与图标位置每次开服都会变化。本次改为基于 `LinkedHashMap` 的不可变视图，分类严格按配置键注册顺序显示且跨重启保持一致。同时为此前没有专属图标的 7 个分类补充了独立材质，避免多个分类同时显示相同的纸张图标造成杂乱观感。
+
+ReportDesk 1.3.0 (unreleased) fixes the in-game config editor showing its categories in a different, seemingly random order after each server restart. `ConfigKeys` built the section-to-keys index with `Map.copyOf`, whose immutable implementation salt-hashes keys so iteration order varies between JVM runs; the config overview rendered that keySet directly, reshuffling all 18 categories on every startup. The index now uses an unmodifiable `LinkedHashMap` view, so categories follow registration order and stay stable across restarts. Distinct icons were also added for the seven categories that previously fell back to the same paper icon, removing the cluttered look.
+
+**修复**
+- `ConfigKeys.BY_SECTION` / `BY_PATH` 改用 `Collections.unmodifiableMap(new LinkedHashMap<>(...))`，保留插入顺序且仍不可修改；`sections()` 现在稳定返回注册顺序。
+- `AdminGuiService.sectionMaterial` 为 `language-detection`、`post-process`、`bedrock-forms`、`web-api`、`metrics`、`update-check`、`smart-priority` 补充 7 个专属图标，不再重复显示 PAPER。
+
+**测试**
+- 新增 `ConfigKeysTest.sectionsKeepRegistrationOrderAcrossCalls`：断言分类顺序固定为 18 项注册顺序、两次调用一致，并源码守卫禁止回退到 `Map.copyOf(BY_SECTION)`。
+- `./gradlew test build` 全绿（432 项测试 0 失败）。
+
+**配置**
+- 未新增配置项；分类顺序与图标均为代码内固定映射，不受 config.yml 影响。
+
+**安全**
+- 本次改动仅涉及只读索引与 GUI 图标，未改变配置读写、权限校验或存储逻辑。
+
+### 修复：浏览器 Web 控制台始终显示 "Web UI missing" 占位页（2026-12-12）
 
 ReportDesk 1.3.0（未发布）加强了浏览器控制台临时凭据的可发现性。此前未配置 `web-api.accounts` 时，随机生成的 admin 密码只在启动过程中以普通日志打印一次，容易被其它启动信息淹没，管理员往往会错过。本次把提示改造为醒目的多行控制台横幅、管理员进服时的聊天栏提醒，以及写入插件数据目录的凭据文件三条并行渠道；凭据文件只在临时账号存在时保留，一旦配置了永久账号就会在后台删除。
 

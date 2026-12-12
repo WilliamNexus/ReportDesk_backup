@@ -196,6 +196,45 @@ class ConfigKeysTest {
   }
 
   @Test
+  void sectionsKeepRegistrationOrderAcrossCalls() throws java.io.IOException {
+
+    List<String> first = ConfigKeys.sections();
+
+    List<String> expected =
+        List.of(
+            "general",
+            "language-detection",
+            "storage",
+            "limits",
+            "reports",
+            "gui",
+            "notifications",
+            "evidence",
+            "punishments",
+            "post-process",
+            "bedrock-forms",
+            "audit",
+            "smart-priority",
+            "security",
+            "config-editor",
+            "web-api",
+            "metrics",
+            "update-check");
+
+    assertEquals(expected, first, "section order must follow KEYS registration order");
+    assertEquals(first, ConfigKeys.sections(), "section order must not drift between calls");
+
+    // Map.copyOf salt-hashes keys, so its iteration order changes on every JVM start. A source
+    // guard prevents reintroducing it here, which used to reshuffle the admin config GUI.
+    assertTrue(
+        !new String(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(
+                    "src/main/java/com/reportdesk/config/ConfigKeys.java")),
+                java.nio.charset.StandardCharsets.UTF_8)
+            .contains("Map.copyOf(BY_SECTION)"),
+        "BY_SECTION must not be rebuilt with Map.copyOf");
+  }
+
+  @Test
   void sectionsGroupEveryKeyAndExposeAdminGuiSwitches() {
 
     List<String> sections = ConfigKeys.sections();
