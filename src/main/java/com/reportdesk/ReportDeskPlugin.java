@@ -445,6 +445,10 @@ public final class ReportDeskPlugin extends JavaPlugin {
     }
 
     if (config == null || !config.webApi().enabled()) {
+      getLogger()
+          .info(
+              "[web-api] console disabled (web-api.enabled=false); "
+                  + "re-enable in game with /reports config set web-api.enabled true");
       return;
     }
 
@@ -643,6 +647,19 @@ public final class ReportDeskPlugin extends JavaPlugin {
    */
   public void applyConfig(PluginConfig updated) {
 
+    applyConfig(updated, false);
+  }
+
+  /**
+   * Applies a validated config, optionally rebuilding the browser console.
+   *
+   * <p>The online editor passes {@code webConfigChanged=true} when the edited key lives under
+   * {@code web-api.*}. The running {@link WebApiServer} captures its settings at construction, so
+   * a live edit would otherwise only change {@code config.yml} on disk without affecting the
+   * listener. Deferring the rebuild keeps the in-flight HTTP response intact.
+   */
+  public void applyConfig(PluginConfig updated, boolean webConfigChanged) {
+
     if (updated == null) {
 
       return;
@@ -665,6 +682,11 @@ public final class ReportDeskPlugin extends JavaPlugin {
     applyEvidenceListeners();
 
     scheduleTasks();
+
+    if (webConfigChanged) {
+
+      refreshWebApi();
+    }
   }
 
   private void registerPermissions() {

@@ -11,6 +11,26 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### Web 面板开关接入在线配置与热重载（修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了内置网页管理后台开关只能在文件中修改、无法在在线配置系统中查看与修改的问题：`web-api.*` 的标量键现已注册进在线配置编辑器，管理员可通过 `/reports config set`、`/reports config get`、管理 GUI 以及网页后台的配置页统一管理这些设置。同时修复了在线修改 Web 配置后监听服务不重启的问题——此前 `applyConfig()` 只更新磁盘配置与内存对象，运行中的 HTTP 服务仍持有旧的不可变配置快照；现在只要编辑的键位于 `web-api.*` 段，插件就会延迟重建 Web 服务，使开关、端口与实时推送设置即时生效。此外，当管理员从网页后台把自己关闭时，控制台会打印一条明确的游戏内恢复命令提示，避免无法重新开启。账号、密钥等结构与敏感项仍保留为文件级配置。
+
+ReportDesk 1.3.0 (unreleased) fixes the browser admin console switch being file-only and invisible to the online config system: the `web-api.*` scalar keys are now registered with the online config editor, so administrators can manage them through `/reports config set`, `/reports config get`, the admin GUI and the browser config page. It also fixes a hot-reload gap where editing Web settings online updated `config.yml` but never restarted the listener, because the running HTTP server kept its immutable configuration snapshot; edits under `web-api.*` now trigger a deferred rebuild so the master switch, port and streaming settings take effect immediately. When an operator disables the console from the browser itself, the server logs an explicit in-game re-enable command to prevent a lockout. Accounts and secrets remain file-only settings.
+
+**修复**
+- 在线修改 `web-api.*` 配置此前只落盘、不重建 HTTP 监听，导致开关与端口等设置在重启前不生效；现由 `ConfigEditService` 识别 `web-api.*` 键并通知插件延迟重建 Web 服务，写入失败回滚时同样恢复监听。
+- 从网页后台将 `web-api.enabled` 设为 `false` 后缺少恢复指引的问题；启动与关闭时打印 `/reports config set web-api.enabled true` 提示。
+
+**新增**
+- `ConfigKeys` 注册 11 个 Web 标量键：`web-api.enabled`、`port`、`sse-enabled`、`sse-heartbeat-seconds`、`max-sse-clients`、`token-ttl-minutes`、`rate-limit-per-minute`、`login-limit-per-minute`、`max-body-bytes`、`page-size`、`snapshot-limit`；账号与 Turnstile 密钥等结构/敏感项不纳入在线编辑。
+- `ConfigKeys#isWebApiKey(String)`：大小写不敏感地判断配置键是否属于 Web 段，作为热重载判定的唯一入口。
+- `ReportDeskPlugin#applyConfig(PluginConfig, boolean)`：带 Web 重载标志的配置应用重载，保留原两参签名兼容既有调用。
+- `lang/zh_CN.yml`、`lang/en_US.yml`：新增 Web 配置段的分组名、逐键标签与说明。
+
+**测试**
+- `ConfigKeysTest#webApiConsoleKeysAreEditableAndDetectedAsHotReloadKeys`：守护 Web 键默认值、`web-api` 分组及热重载判定（含大小写与空值边界）。
+- `./gradlew test build` 全绿。
+
 ### Bug 修复：Web 指派/转派、"我受理的"筛选与 Folia 证据回写（修复，2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了网页管理后台中管理员"指派"与"转派"操作被错误对调的问题：此前点击指派实际执行转派、点击转派实际执行指派，导致两种操作均因报告状态不匹配而失败。修复了后台"我受理的"筛选永远为空的问题：该筛选此前用管理员用户名的合成 UUID 匹配认领人 ID，而认领记录保存的是认领人名称，两者永不相等；现改为在分页前按认领人名称过滤，与前端筛选行为一致。同时修复了 Folia 服务端证据采集异步回写时，用提交时刻的旧报告状态覆盖已被关闭或受理状态的问题，并补齐该路径的报告状态落盘。此外统一了举报命令与聊天输入提示的多语言调用，使面向玩家的消息始终按玩家语言渲染。

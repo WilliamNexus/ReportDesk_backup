@@ -174,6 +174,27 @@ class ConfigKeysTest {
   }
 
   @Test
+  void webApiConsoleKeysAreEditableAndDetectedAsHotReloadKeys() {
+
+    assertTrue(required("web-api.enabled").current(DEFAULTS) instanceof Boolean);
+
+    assertEquals(true, required("web-api.enabled").current(DEFAULTS));
+
+    assertEquals(8888, required("web-api.port").current(DEFAULTS));
+
+    assertTrue(ConfigKeys.inSection("web-api").stream()
+        .anyMatch(key -> key.path().equals("web-api.enabled")));
+
+    assertTrue(ConfigKeys.isWebApiKey("web-api.enabled"));
+
+    assertTrue(ConfigKeys.isWebApiKey(" WEB-API.PORT "));
+
+    assertFalse(ConfigKeys.isWebApiKey("config-editor.enabled"));
+
+    assertFalse(ConfigKeys.isWebApiKey(null));
+  }
+
+  @Test
   void sectionsGroupEveryKeyAndExposeAdminGuiSwitches() {
 
     List<String> sections = ConfigKeys.sections();

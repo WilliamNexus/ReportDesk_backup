@@ -332,7 +332,18 @@ public final class ConfigKeys {
           bool("config-editor.backup-on-save", config -> config.configEditor().backupOnSave()),
           intKey("config-editor.max-backups", config -> config.configEditor().maxBackups()),
           intKey(
-              "config-editor.max-value-length", config -> config.configEditor().maxValueLength()));
+              "config-editor.max-value-length", config -> config.configEditor().maxValueLength()),
+          bool("web-api.enabled", config -> config.webApi().enabled()),
+          intKey("web-api.port", config -> config.webApi().port()),
+          bool("web-api.sse-enabled", config -> config.webApi().sseEnabled()),
+          intKey("web-api.sse-heartbeat-seconds", config -> config.webApi().sseHeartbeatSeconds()),
+          intKey("web-api.max-sse-clients", config -> config.webApi().maxSseClients()),
+          intKey("web-api.token-ttl-minutes", config -> config.webApi().tokenTtlMinutes()),
+          intKey("web-api.rate-limit-per-minute", config -> config.webApi().rateLimitPerMinute()),
+          intKey("web-api.login-limit-per-minute", config -> config.webApi().loginLimitPerMinute()),
+          intKey("web-api.max-body-bytes", config -> config.webApi().maxBodyBytes()),
+          intKey("web-api.page-size", config -> config.webApi().pageSize()),
+          intKey("web-api.snapshot-limit", config -> config.webApi().snapshotLimit()));
 
   private ConfigKeys() {}
 
@@ -396,6 +407,15 @@ public final class ConfigKeys {
     }
 
     return Optional.ofNullable(BY_PATH.get(path.trim().toLowerCase(Locale.ROOT)));
+  }
+
+  /**
+   * True when an edited key belongs to the browser console section. Such edits must rebuild the
+   * running HTTP listener, because {@code WebApiServer} captures its settings at construction.
+   */
+  public static boolean isWebApiKey(String path) {
+
+    return path != null && path.trim().toLowerCase(Locale.ROOT).startsWith("web-api.");
   }
 
   public static List<String> paths() {

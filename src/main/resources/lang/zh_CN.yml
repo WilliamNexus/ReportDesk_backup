@@ -787,6 +787,7 @@ gui:
       audit: '管理操作审计日志的开关、保留与分页。'
       security: '输入长度、备注上限和玩家名校验。'
       config-editor: '在线修改 config.yml 的开关、备份与输入限制。'
+      web-api: '浏览器管理后台的开关、端口、会话与实时推送设置。'
       smart-priority: '可选的智能评分：按多维度给举报打分、提升优先级并过滤垃圾举报。'
     config-label:
       language-detection:
@@ -964,6 +965,18 @@ gui:
         backup-on-save: '保存前备份配置'
         max-backups: '配置备份数量'
         max-value-length: '配置值最大长度'
+      web-api:
+        enabled: '启用网页管理后台'
+        port: '网页后台端口'
+        sse-enabled: '启用实时推送'
+        sse-heartbeat-seconds: '推送心跳间隔（秒）'
+        max-sse-clients: '实时推送连接上限'
+        token-ttl-minutes: '登录有效期（分钟）'
+        rate-limit-per-minute: '每分钟请求上限'
+        login-limit-per-minute: '每分钟登录失败上限'
+        max-body-bytes: '请求体最大字节数'
+        page-size: '接口默认分页大小'
+        snapshot-limit: '快照最大举报数'
       smart-priority:
         enabled: '启用智能优先级'
         weights:
@@ -1153,6 +1166,18 @@ gui:
         backup-on-save: '修改 config.yml 前先创建一份备份。'
         max-backups: 'config.yml 最多保留的备份份数。'
         max-value-length: '单个配置值允许输入的最大字符数。'
+      web-api:
+        enabled: '是否启动内置网页管理后台。修改后立即重建监听，从网页关闭自己后可用游戏内命令重新开启。'
+        port: '网页后台监听端口，修改后立即重建监听（1-65535）。'
+        sse-enabled: '是否开启 SSE 实时推送，举报变化时浏览器自动刷新。'
+        sse-heartbeat-seconds: 'SSE 心跳间隔（秒），用于穿透反向代理空闲超时。'
+        max-sse-clients: '同时保持的 SSE 连接上限，防止单个账号耗尽工作线程。'
+        token-ttl-minutes: '登录 token 有效期（分钟）。'
+        rate-limit-per-minute: '单个会话每分钟允许的请求数。'
+        login-limit-per-minute: '单个来源 IP 每分钟允许的登录失败次数。'
+        max-body-bytes: '单个请求体允许的最大字节数。'
+        page-size: '接口默认分页大小。'
+        snapshot-limit: '仪表盘一次性拉取的最大举报数。'
       smart-priority:
         enabled: '启用智能优先级评分层。关闭时提交流程不做任何额外计算。'
         weights:
@@ -1278,6 +1303,7 @@ gui:
     section:
       language-detection: "语言检测"
       config-editor: '配置编辑器'
+      web-api: '网页管理后台'
       general: '基础设置'
       storage: '存储'
       limits: '限制与冷却'

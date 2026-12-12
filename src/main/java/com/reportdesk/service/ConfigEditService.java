@@ -281,8 +281,11 @@ public final class ConfigEditService {
       String newDisplay = key.display(effective);
 
       // Apply before the async write so commands see the new value at once.
+      // web-api.* keys need the HTTP listener rebuilt, otherwise the edit only lands on disk.
 
-      plugin.applyConfig(updated);
+      boolean webConfigChanged = com.reportdesk.config.ConfigKeys.isWebApiKey(key.path());
+
+      plugin.applyConfig(updated, webConfigChanged);
 
       PluginConfig.ConfigEditor editor = updated.configEditor();
 
@@ -297,7 +300,7 @@ public final class ConfigEditService {
 
               String reason = rootMessage(error);
 
-              revert(previous);
+              revert(previous, webConfigChanged);
 
               return Result.failed(Status.WRITE_FAILED, key.path(), reason);
             }
@@ -328,7 +331,7 @@ public final class ConfigEditService {
     return plugin.config().configEditor().enabled() || key.path().startsWith("config-editor.");
   }
 
-  private void revert(PluginConfig previous) {
+  private void revert(PluginConfig previous, boolean webConfigChanged) {
 
     if (previous == null || !plugin.isEnabled()) {
 
@@ -337,7 +340,8 @@ public final class ConfigEditService {
 
     try {
 
-      Bukkit.getScheduler().runTask(plugin, () -> plugin.applyConfig(previous));
+      Bukkit.getScheduler()
+          .runTask(plugin, () -> plugin.applyConfig(previous, webConfigChanged));
 
     } catch (RuntimeException exception) {
 
