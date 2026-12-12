@@ -11,6 +11,34 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 优化：首次启动的临时管理员密码改为多渠道醒目提醒（2026-12-12）
+
+ReportDesk 1.3.0（未发布）加强了浏览器控制台临时凭据的可发现性。此前未配置 `web-api.accounts` 时，随机生成的 admin 密码只在启动过程中以普通日志打印一次，容易被其它启动信息淹没，管理员往往会错过。本次把提示改造为醒目的多行控制台横幅、管理员进服时的聊天栏提醒，以及写入插件数据目录的凭据文件三条并行渠道；凭据文件只在临时账号存在时保留，一旦配置了永久账号就会在后台删除。
+
+ReportDesk 1.3.0 (unreleased) improves the discoverability of the generated browser-console password on first start. Previously, when no `web-api.accounts` were configured, the random admin password was printed once as ordinary startup log output and was easy to miss. The notice now appears as a loud multi-line console banner, as an in-game reminder to administrators on join, and in a credentials file under the plugin data folder. That file only exists while the temporary account is in use and is removed in the background once permanent accounts are configured.
+
+**新增**
+- 新增 `WebBootstrapNotice`：集中生成控制台横幅、进服提醒与凭据文件文本，便于单元测试且不依赖 Bukkit。
+- 临时账号存在时，在 `plugins/ReportDesk/web-console-credentials.txt` 异步写入明文密码、登录地址与配置永久账号的说明；密码每次启动都会变化，文件中明确标注为临时凭据。
+- 管理员（OP 或 `reportdesk.admin` 权限）每次进服时收到一次醒目的聊天栏提醒，直到配置了永久账号。
+
+**优化**
+- 控制台提示改为 16 行 `ACTION REQUIRED` 横幅，包含用户名、密码、访问地址与凭据文件路径，前后留空行便于在日志中辨认。
+- 密码提醒只在临时账号存在时显示；配置了 `web-api.accounts` 后不再提醒，并清理遗留的凭据文件。
+
+**修复**
+- 修复测试文案与实现不一致导致 `WebBootstrapNoticeTest` 失败的问题（凭据文件标注 "regenerated on every restart"）。
+
+**测试**
+- 新增 `WebBootstrapNoticeTest`（5 项）：覆盖横幅内容、进服提醒着色与权限守卫、凭据文件内容，以及插件与监听器正确接线的源码守卫。
+- `./gradlew test build` 全绿（431 项测试 0 失败）。
+
+**配置**
+- 未新增配置项；继续通过 `web-api.accounts` 配置永久管理员账号。
+
+**安全**
+- 明文密码仅写入插件本地数据目录，不作为日志反复输出；配置永久账号后自动删除该文件。文件写入与删除均在异步线程执行，不阻塞服务器主线程。
+
 ### 修复：浏览器 Web 控制台始终显示 "Web UI missing" 占位页（2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了 Web API 已正常监听端口、jar 中也已打入 `web/index.html`，但浏览器访问仍只看到 "Web UI missing / web/index.html is not bundled." 占位页的问题。根因是 `WebApiServer` 通过 `plugin.getResource("/web/index.html")` 读取页面，而 Bukkit/Paper 的 `JavaPlugin#getResource` 最终委托给插件 `ClassLoader#getResource`，其资源名不以 `/` 开头，前导斜杠导致查找永远返回 `null`；既有测试使用 `Class#getResourceAsStream("/web/index.html")`，该方法接受斜杠，因而掩盖了这个缺陷。本次改为无前导斜杠的 `web/index.html`，并新增按运行时查找方式编写的回归测试与源码守卫。

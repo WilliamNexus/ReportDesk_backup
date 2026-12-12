@@ -69,6 +69,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -148,6 +149,9 @@ public final class ReportDeskPlugin extends JavaPlugin {
   private com.reportdesk.service.BedrockFormService bedrockForm;
 
   private volatile WebApiServer webApiServer;
+
+  /** Temporary admin password notice, kept in memory so admins joining later still see it. */
+  private volatile com.reportdesk.web.WebBootstrapNotice webBootstrapNotice;
 
   private MetricsService metricsService;
 
@@ -497,6 +501,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
     }
 
     if (config == null || !config.webApi().enabled()) {
+      webBootstrapNotice = null;
+      deleteBootstrapCredentialsAsync();
       getLogger()
           .info(
               "[web-api] console disabled (web-api.enabled=false); "
@@ -508,14 +514,64 @@ public final class ReportDeskPlugin extends JavaPlugin {
     String generated = server.start();
     webApiServer = server;
 
-    if (generated != null && !generated.isBlank()) {
-      getLogger().warning("==========================================================");
-      getLogger().warning("[web-api] No accounts configured; generated temporary admin:");
-      getLogger().warning("[web-api]   username: admin");
-      getLogger().warning("[web-api]   password: " + generated);
-      getLogger().warning("[web-api] Add a SHA-256 hash under web-api.accounts to make it permanent.");
-      getLogger().warning("==========================================================");
+    com.reportdesk.web.WebBootstrapNotice notice =
+        com.reportdesk.web.WebBootstrapNotice.of(generated);
+    webBootstrapNotice = notice;
+    if (notice == null) {
+      // Permanent accounts are configured: drop any stale clear-text credentials file so the old
+      // temporary password cannot linger on disk. Off-main-thread; best effort.
+      deleteBootstrapCredentialsAsync();
+      return;
     }
+
+    String bind = config.webApi().bind();
+    String url =
+        "http://"
+            + ("0.0.0.0".equals(bind) || bind.isBlank() ? "127.0.0.1" : bind)
+            + ":"
+            + config.webApi().port();
+    for (String line : notice.consoleLines(url)) {
+      getLogger().warning(line);
+    }
+    writeBootstrapCredentialsAsync(notice, url);
+  }
+
+  /** Returns the current temporary-login notice, or {@code null} when accounts are configured. */
+  public com.reportdesk.web.WebBootstrapNotice webBootstrapNotice() {
+    return webBootstrapNotice;
+  }
+
+  /** Writes the one-time credentials file off the main thread; failures never block startup. */
+  private void writeBootstrapCredentialsAsync(
+      com.reportdesk.web.WebBootstrapNotice notice, String url) {
+    byte[] bytes = notice.credentialsFile(url);
+    CompletableFuture.runAsync(
+        () -> {
+          try {
+            Files.write(
+                getDataFolder()
+                    .toPath()
+                    .resolve(com.reportdesk.web.WebBootstrapNotice.CREDENTIALS_FILE),
+                bytes);
+          } catch (IOException exception) {
+            warning("[web-api] cannot write credentials file: " + exception.getMessage());
+          }
+        });
+  }
+
+  /** Removes a stale credentials file once real accounts are configured. */
+  private void deleteBootstrapCredentialsAsync() {
+    CompletableFuture.runAsync(
+        () -> {
+          try {
+            Files.deleteIfExists(
+                getDataFolder()
+                    .toPath()
+                    .resolve(com.reportdesk.web.WebBootstrapNotice.CREDENTIALS_FILE));
+          } catch (IOException exception) {
+            warning("[web-api] cannot remove stale credentials file: " + exception.getMessage());
+          }
+        });
   }
 
   /**

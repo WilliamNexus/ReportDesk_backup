@@ -81,6 +81,21 @@ public final class PlayerSessionListener implements Listener {
     // After the language is resolved, so the notice is rendered in the player's own language.
     // Tells an administrator once per session when a newer plugin version was found at startup.
     plugin.updates().notifyOnJoin(player);
+
+    // A temporary web-console password is easy to miss in server startup logs. Remind every
+    // administrator on join, once per session, until real accounts are configured.
+    com.reportdesk.web.WebBootstrapNotice notice = plugin.webBootstrapNotice();
+    if (notice == null
+        || !(player.isOp() || player.hasPermission("reportdesk.admin"))) {
+      return;
+    }
+    com.reportdesk.web.WebApiConfig web = plugin.config().webApi();
+    String bind = web.bind();
+    String host = "0.0.0.0".equals(bind) || bind.isBlank() ? "127.0.0.1" : bind;
+    String url = "http://" + host + ":" + web.port();
+    for (String line : notice.playerLines(url)) {
+      player.sendMessage(line);
+    }
   }
 
   /**
