@@ -468,6 +468,9 @@ public final class WebApiServer {
     }
 
     if ("/api/audit".equals(path) && "GET".equals(method)) {
+      // The audit trail records every administrative action and must not be readable by a
+      // restricted account that was only granted view/watch permissions.
+      require(session, "admin");
       sendJson(exchange, 200, audit(exchange));
       return;
     }
@@ -483,6 +486,9 @@ public final class WebApiServer {
     }
 
     if ("/api/export".equals(path) && "GET".equals(method)) {
+      // Exporting the whole repository exposes report contents and IP hashes, so it is gated by
+      // the maintenance permission (the same node the console labels "export / cleanup / backup").
+      require(session, "maintenance");
       sendBytes(
           exchange,
           200,
@@ -568,28 +574,28 @@ public final class WebApiServer {
         sendJson(
             exchange,
             200,
-            result(callOnMain(() -> plugin.reportService().claim(report, ZERO_UUID, session.username()))));
+            result(callOnMain(() -> plugin.reportService().claim(currentReport(id), ZERO_UUID, session.username()))));
       }
       case "release" -> {
         require(session, "admin");
         sendJson(
             exchange,
             200,
-            result(callOnMain(() -> plugin.reportService().release(report, ZERO_UUID, session.username()))));
+            result(callOnMain(() -> plugin.reportService().release(currentReport(id), ZERO_UUID, session.username()))));
       }
       case "reopen" -> {
         require(session, "close");
         sendJson(
             exchange,
             200,
-            result(callOnMain(() -> plugin.reportService().reopen(report, session.username()))));
+            result(callOnMain(() -> plugin.reportService().reopen(currentReport(id), session.username()))));
       }
       case "delete" -> {
         require(session, "delete");
         sendJson(
             exchange,
             200,
-            result(callOnMain(() -> plugin.reportService().delete(report, session.username()))));
+            result(callOnMain(() -> plugin.reportService().delete(currentReport(id), session.username()))));
       }
       case "close" -> {
         require(session, "close");
@@ -608,7 +614,7 @@ public final class WebApiServer {
                     () ->
                         plugin
                             .reportService()
-                            .close(report, verdict, ZERO_UUID, session.username(), note))));
+                            .close(currentReport(id), verdict, ZERO_UUID, session.username(), note))));
       }
       case "assign", "transfer" -> {
         require(session, "assign");
@@ -629,8 +635,8 @@ public final class WebApiServer {
                   return assignment == WebReportActions.Assignment.TRANSFER
                       ? plugin
                           .reportService()
-                          .transfer(report, ZERO_UUID, session.username(), target, override)
-                      : plugin.reportService().assign(report, ZERO_UUID, session.username(), target);
+                          .transfer(currentReport(id), ZERO_UUID, session.username(), target, override)
+                      : plugin.reportService().assign(currentReport(id), ZERO_UUID, session.username(), target);
                 });
         if (outcome == null) {
           sendJson(exchange, 400, Map.of("error", "staff_offline"));
@@ -645,7 +651,7 @@ public final class WebApiServer {
         sendJson(
             exchange,
             200,
-            result(callOnMain(() -> plugin.reportService().addNote(report, session.username(), text))));
+            result(callOnMain(() -> plugin.reportService().addNote(currentReport(id), session.username(), text))));
       }
       case "reply" -> {
         require(session, "admin");
@@ -659,13 +665,23 @@ public final class WebApiServer {
                     () ->
                         plugin
                             .reportService()
-                            .addReply(report, ZERO_UUID, session.username(), text, true))));
+                            .addReply(currentReport(id), ZERO_UUID, session.username(), text, true))));
       }
       default -> sendJson(exchange, 404, Map.of("error", "not_found"));
     }
   }
 
   private static final UUID ZERO_UUID = new UUID(0L, 0L);
+
+  /**
+   * Re-reads a report on the calling thread. Write routes call this from inside {@link
+   * #callOnMain(Callable)} so the service always mutates the current state: the snapshot taken by
+   * {@link #reportRoutes} on the HTTP worker may be stale by the time the task reaches the server
+   * thread, and writing it back would silently undo a concurrent claim/close/reply.
+   */
+  private Report currentReport(long id) {
+    return plugin.repository().get(id).orElse(null);
+  }
 
   private Map<String, Object> result(com.reportdesk.service.ReportService.OpResult outcome) {
     Map<String, Object> map = new LinkedHashMap<>();

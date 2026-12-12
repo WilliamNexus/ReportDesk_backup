@@ -134,4 +134,65 @@ class UpdateServiceTest {
 
     assertEquals(true, outdated.updateAvailable());
   }
+
+  @Test
+  void completedCheckNotifiesOnlineAdminsAndJoinPathSharesTheSameMethod() throws Exception {
+
+    // The startup check usually finishes before anybody joins, so notifying only on join would
+    // never fire. Guard that complete() broadcasts to online admins and that both entry points
+    // funnel through the same de-duplicating notifyAdmin method.
+    java.nio.file.Path source =
+        java.nio.file.Path.of(
+            "src", "main", "java", "com", "reportdesk", "service", "UpdateService.java");
+    String text = java.nio.file.Files.readString(source, java.nio.charset.StandardCharsets.UTF_8);
+
+    String complete = body(text, "void complete(");
+    org.junit.jupiter.api.Assertions.assertTrue(
+        complete.contains("notifyOnlineAdmins(outcome)"),
+        "complete() must notify admins who are already online when a check finishes");
+
+    String online = body(text, "void notifyOnlineAdmins(");
+    org.junit.jupiter.api.Assertions.assertTrue(
+        online.contains("Bukkit.getOnlinePlayers()"),
+        "the post-check notification must iterate online players");
+    org.junit.jupiter.api.Assertions.assertTrue(
+        online.contains("mainTask("),
+        "the post-check notification must hop onto the main thread for Bukkit calls");
+    org.junit.jupiter.api.Assertions.assertTrue(
+        online.contains("notifyAdmin("), "the broadcast must use the shared notify method");
+
+    String join = body(text, "void notifyOnJoin(");
+    org.junit.jupiter.api.Assertions.assertTrue(
+        join.contains("notifyAdmin("), "the join path must use the same de-duplicating method");
+  }
+
+  /** Returns the source of a method body located by its full signature prefix. */
+  private static String body(String source, String signature) {
+    int nameAt = source.indexOf(signature);
+    org.junit.jupiter.api.Assertions.assertTrue(nameAt >= 0, "method not found: " + signature);
+
+    int open = source.indexOf('{', nameAt);
+    org.junit.jupiter.api.Assertions.assertTrue(open >= 0, "no body for " + signature);
+
+    int depth = 0;
+    boolean inString = false;
+    boolean escaped = false;
+    for (int i = open; i < source.length(); i++) {
+      char c = source.charAt(i);
+      if (escaped) {
+        escaped = false;
+      } else if (inString) {
+        if (c == '\\') escaped = true;
+        else if (c == '"') inString = false;
+      } else if (c == '"') {
+        inString = true;
+      } else if (c == '{') {
+        depth++;
+      } else if (c == '}') {
+        depth--;
+        if (depth == 0) return source.substring(open, i + 1);
+      }
+    }
+    return source.substring(open);
+  }
 }

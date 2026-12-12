@@ -109,9 +109,7 @@ public final class CsvExporter {
 
   private static void append(StringBuilder builder, Object value) {
 
-    String text = value == null ? "" : String.valueOf(value);
-
-    text = text.replace('\r', ' ').replace('\n', ' ');
+    String text = sanitizeCell(value == null ? "" : String.valueOf(value));
 
     boolean quote = text.indexOf(',') >= 0 || text.indexOf('"') >= 0 || text.indexOf(';') >= 0;
 
@@ -126,5 +124,44 @@ public final class CsvExporter {
 
       builder.append('"');
     }
+  }
+
+  /**
+   * Neutralises spreadsheet formula injection before RFC 4180 quoting. A cell whose first
+   * character is one of {@code = + - @} (or a tab) is interpreted as a formula by Excel and
+   * LibreOffice even when wrapped in double quotes. Report details, target/reporter names and
+   * close notes are player-controlled, so a leading apostrophe is prepended to force the cell to
+   * be treated as literal text. CR/LF are flattened first so a formula cannot be smuggled in via
+   * a leading newline.
+   */
+  static String sanitizeCell(String value) {
+
+    String text = (value == null ? "" : value).replace('\r', ' ').replace('\n', ' ');
+
+    if (text.isEmpty()) {
+
+      return text;
+    }
+
+    // Spreadsheets ignore leading plain spaces when deciding whether a cell is a formula, so the
+    // check must look past them. A tab is itself treated as a dangerous first character.
+    int index = 0;
+
+    while (index < text.length() && text.charAt(index) == ' ') {
+
+      index++;
+    }
+
+    if (index < text.length()) {
+
+      char first = text.charAt(index);
+
+      if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t') {
+
+        return "'" + text;
+      }
+    }
+
+    return text;
   }
 }

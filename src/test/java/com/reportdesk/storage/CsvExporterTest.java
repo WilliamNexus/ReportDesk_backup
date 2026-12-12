@@ -120,4 +120,62 @@ class CsvExporterTest {
 
     assertTrue(CsvExporter.toCsv(List.of(report)).contains("\"Bob;Charlie\""));
   }
+
+  @Test
+  void formulaPrefixesAreNeutralised() {
+
+    for (String prefix : new String[] {"=", "+", "-", "@", "\t"}) {
+
+      String sanitized = CsvExporter.sanitizeCell(prefix + "HYPERLINK(\"http://evil\")");
+
+      assertTrue(sanitized.startsWith("'" + prefix), "prefix " + prefix + " was not neutralised");
+    }
+  }
+
+  @Test
+  void leadingNewlineCannotHideAFormulaAndPlainCellsAreUntouched() {
+
+    assertEquals("' =1+1", CsvExporter.sanitizeCell("\n=1+1"));
+
+    assertEquals("Hello", CsvExporter.sanitizeCell("Hello"));
+
+    assertEquals("", CsvExporter.sanitizeCell(null));
+
+    // Numbers and ordinary text keep their first character so export stays readable.
+    assertEquals("123", CsvExporter.sanitizeCell("123"));
+  }
+
+  @Test
+  void exportedDetailWithFormulaPrefixIsNeutralised() {
+
+    Report report =
+        new Report(
+            1L,
+            TestFixtures.ALICE,
+            "Alice",
+            null,
+            "Bob",
+            "chat",
+            "=HYPERLINK(\"http://evil\",\"click\")",
+            ReportStatus.OPEN,
+            1L,
+            1L,
+            null,
+            "",
+            0L,
+            null,
+            "",
+            0L,
+            "",
+            "",
+            java.util.List.of(),
+            com.reportdesk.core.EvidenceMeta.none(),
+            false,
+            "server");
+
+    String csv = CsvExporter.toCsv(List.of(report));
+
+    // The detail column must start with the apostrophe, not the formula character.
+    assertTrue(csv.contains("\"'=HYPERLINK(\"\"http://evil\"\",\"\"click\"\")\""));
+  }
 }

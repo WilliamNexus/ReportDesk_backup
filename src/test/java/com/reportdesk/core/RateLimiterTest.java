@@ -251,6 +251,65 @@ class RateLimiterTest {
     assertTrue(limiter.check(new ReportRepository(), TestFixtures.ALICE, "Bob").isAllowed());
   }
 
+  @Test
+  void prunedStateNoLongerBlocksButFreshEntriesAreKept() {
+
+    MutableClock clock = clock();
+
+    RateLimiter limiter =
+        new RateLimiter(new RateLimitPolicy(60, 0, 300, 0, 0), clock, ZoneOffset.UTC);
+
+    ReportRepository repository = new ReportRepository();
+
+    repository.seed(List.of());
+
+    // Seed one old submission for ALICE/Bob, then move past the longest (300s) window. A fresh
+    // record for BOB/Charlie triggers prune(); the stale entry must be gone while the fresh one
+    // still blocks its own cooldown.
+    limiter.record(TestFixtures.ALICE, "Bob");
+
+    clock.advanceSeconds(301);
+
+    limiter.record(TestFixtures.BOB, "Charlie");
+
+    assertTrue(
+        limiter.check(repository, TestFixtures.ALICE, "Bob").isAllowed(),
+        "stale cooldown/same-target state should have been pruned");
+
+    assertEquals(
+        RateLimiter.Reason.COOLDOWN,
+        limiter.check(repository, TestFixtures.BOB, "Charlie").reason(),
+        "the fresh entry must survive pruning");
+  }
+
+  @Test
+  void pruneDropsOldDailyCountsButKeepsRecentDay() {
+
+    MutableClock clock = clock();
+
+    RateLimiter limiter =
+        new RateLimiter(new RateLimitPolicy(0, 1, 0, 0, 0), clock, ZoneOffset.UTC);
+
+    ReportRepository repository = new ReportRepository();
+
+    repository.seed(List.of());
+
+    // Day 1: ALICE hits the daily limit.
+    limiter.record(TestFixtures.ALICE, "Bob");
+
+    assertEquals(
+        RateLimiter.Reason.DAILY_LIMIT, limiter.check(repository, TestFixtures.ALICE, "Bob").reason());
+
+    // Three days later a fresh record prunes the stale day; the limit resets.
+    clock.advanceSeconds(3L * 86_400);
+
+    limiter.record(TestFixtures.BOB, "Charlie");
+
+    assertTrue(
+        limiter.check(repository, TestFixtures.ALICE, "Bob").isAllowed(),
+        "daily count older than the retention window should have been pruned");
+  }
+
   private static final class UUIDHelper {
 
     private static final java.util.UUID THIRD =

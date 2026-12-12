@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
@@ -331,11 +332,6 @@ public final class UpdateService {
    */
   public void notifyOnJoin(Player player) {
 
-    if (player == null) {
-
-      return;
-    }
-
     PluginConfig.UpdateCheck settings = plugin.config().updateCheck();
 
     if (!settings.active() || !settings.notifyAdmins()) {
@@ -343,9 +339,16 @@ public final class UpdateService {
       return;
     }
 
-    CheckResult current = result;
+    notifyAdmin(player, result);
+  }
 
-    if (!current.updateAvailable()) {
+  /**
+   * Sends the one-time reminder to a single administrator. Shared by the join path (main thread)
+   * and the post-check broadcast (hopped to the main thread by {@link #notifyOnlineAdmins}).
+   */
+  private void notifyAdmin(Player player, CheckResult current) {
+
+    if (player == null || !current.updateAvailable()) {
 
       return;
     }
@@ -433,10 +436,44 @@ public final class UpdateService {
 
     announce(outcome);
 
+    // The startup check runs on the HTTP worker and usually finishes before any admin joins.
+    // Notify the administrators who are already online, otherwise they would never see the
+    // reminder unless they relog after the check completed.
+    notifyOnlineAdmins(outcome);
+
     if (callback != null) {
 
       callback.accept(outcome);
     }
+  }
+
+  /**
+   * Tells every online administrator about a freshly discovered update. Runs on the HTTP worker,
+   * so the Bukkit lookup and the chat messages are hopped onto the main thread. The shared
+   * {@link #notified} set keeps one message per player per session, including the join-time path.
+   */
+  private void notifyOnlineAdmins(CheckResult outcome) {
+
+    if (!outcome.updateAvailable()) {
+
+      return;
+    }
+
+    PluginConfig.UpdateCheck settings = plugin.config().updateCheck();
+
+    if (!settings.active() || !settings.notifyAdmins()) {
+
+      return;
+    }
+
+    plugin
+        .taskScheduler()
+        .mainTask(
+            () -> {
+              for (Player player : Bukkit.getOnlinePlayers()) {
+                notifyAdmin(player, outcome);
+              }
+            });
   }
 
   private CheckResult failed(String detail) {

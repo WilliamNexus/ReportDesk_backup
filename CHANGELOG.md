@@ -737,6 +737,27 @@ ReportDesk 1.3.0 (unreleased) pins the project license to `GPL-3.0-only`, removi
 
 ---
 
+### 修复：安全越权、CSV 注入、更新提醒与并发状态覆盖（安全与稳定性修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复代码审查发现的五项缺陷。网页控制台的审计日志与全量导出端点此前缺少服务端权限校验，仅被授予查看类权限的受限账号即可读取全部审计记录与含 IP 哈希的举报数据；现在审计端点要求 `admin`、导出端点要求 `maintenance` 权限。举报 CSV 导出此前只做 RFC 4180 引号转义，玩家可控的举报详情、目标名与备注若以 `= + - @` 开头会在 Excel / LibreOffice 中被当作公式执行，现在统一对这些首字符（含前导空格与制表符）前置单引号中和。开服更新检查通常在管理员进服前就已完成，而提醒只在 `PlayerJoinEvent` 触发，导致在线管理员永远收不到通知；现在检查完成时主动把结果广播给在线管理员，并与进服路径共用同一套单次去重逻辑。网页端对举报的写操作此前在主线程使用 HTTP 线程捕获的旧举报快照，可能覆盖并发的认领、结案或回复；现在所有写操作在主线程内重新读取当前举报状态。内存限流器此前只对每日计数做清理，`lastSubmit` 与 `lastTarget` 的内部条目永不回收，随举报量持续增长；现在按配置的冷却与同目标窗口以及保留天数统一裁剪过期状态。
+
+ReportDesk 1.3.0 (unreleased) fixes five defects found during a code review. The web console's audit-log and full-export endpoints previously had no server-side authorization, letting a restricted account with only view permissions read the entire audit trail and export all reports including IP hashes; the audit endpoint now requires `admin` and the export endpoint requires `maintenance`. CSV export previously only applied RFC 4180 quoting, so player-controlled report details, target names and notes beginning with `= + - @` were executed as formulas by Excel / LibreOffice; those leading characters (including after leading spaces or a tab) are now neutralised with a prepended apostrophe. The startup update check usually completes before any administrator joins, but the reminder only fired on `PlayerJoinEvent`, so online admins never saw it; a completed check now proactively notifies online administrators through the same de-duplicated path as the join-time notice. Web API write routes previously mutated a report snapshot captured on the HTTP worker thread, which could overwrite a concurrent claim, close or reply; all writes now re-read the current report on the main thread. The in-memory rate limiter previously pruned only daily counts, never reclaiming `lastSubmit` and `lastTarget` entries; expired state is now trimmed against the configured cooldown / same-target windows and retention window.
+
+**安全**
+- `/api/audit` 增加 `admin` 权限校验，`/api/export` 增加 `maintenance` 权限校验，阻止受限账号越权读取审计与导出数据。
+- CSV 导出对 `= + - @` 及制表符开头（含前导空格）的单元格前置单引号，防止电子表格公式注入。
+
+**修复**
+- 更新检查完成后主动通知在线管理员，修复"检查先于进服完成则提醒永不触发"的问题；进服与检查完成两条路径共用单次去重逻辑，不会重复打扰。
+- 网页端认领、释放、重新打开、删除、结案、指派、转派、备注、回复全部在主线程重读当前举报后再写入，消除跨线程旧快照覆盖并发修改的状态回滚。
+- 内存限流器按冷却秒数、同目标间隔与两日保留期裁剪 `lastSubmit`、`lastTarget` 与每日计数，消除长期运行的内存增长。
+
+**测试**
+- 新增 `WebApiAuthorizationTest`（2 项源码守卫，锁定审计/导出权限）、`WebReportSnapshotTest`（2 项，锁定写路由主线程重读）、`UpdateServiceTest`（异步完成广播与进服路径共用通知）、`CsvExporterTest`（公式首字符中和与导出链）、`RateLimiterTest`（过期状态裁剪后不误伤新记录）。
+- `./gradlew test build` 全绿，416 项测试 0 失败。
+
+---
+
 ## Release 1.2.0
 
 **发布日期** 2026-11-14 · **标签** `v1.2.0` · **产物** `ReportDesk-1.2.0.jar` · **许可证** GNU General Public License v3.0 only

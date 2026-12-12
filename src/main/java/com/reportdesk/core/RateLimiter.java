@@ -243,21 +243,36 @@ public final class RateLimiter {
     return counts.getOrDefault(date, 0);
   }
 
+  /**
+   * Drops state that can no longer influence a decision. Cooldown and same-target timestamps are
+   * only compared against their configured windows, so anything older than the longest of those
+   * windows is dead weight; daily counts keep today and yesterday. Without this, {@code lastSubmit}
+   * and the inner maps of {@code lastTarget} grow for the lifetime of the server on every unique
+   * reporter/target pair.
+   */
   private void prune(LocalDate today) {
 
-    if (dailyCounts.size() <= 64) {
+    long windowCutoff =
+        clock.millis()
+            - Math.max(policy.cooldownSeconds(), policy.sameTargetIntervalSeconds()) * 1000L;
 
-      return;
+    lastSubmit.values().removeIf(timestamp -> timestamp < windowCutoff);
+
+    for (Map<String, Long> targets : lastTarget.values()) {
+
+      targets.values().removeIf(timestamp -> timestamp < windowCutoff);
     }
 
-    dailyCounts
-        .entrySet()
-        .removeIf(
-            entry ->
-                entry.getValue().keySet().stream()
-                    .allMatch(date -> date.isBefore(today.minusDays(2))));
-
     lastTarget.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+
+    LocalDate dailyCutoff = today.minusDays(2);
+
+    for (Map<LocalDate, Integer> counts : dailyCounts.values()) {
+
+      counts.keySet().removeIf(date -> date.isBefore(dailyCutoff));
+    }
+
+    dailyCounts.entrySet().removeIf(entry -> entry.getValue().isEmpty());
   }
 
   private LocalDate dateOf(long epochMillis) {
