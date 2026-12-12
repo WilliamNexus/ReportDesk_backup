@@ -27,6 +27,7 @@ import com.reportdesk.config.ConfigKey;
 import com.reportdesk.config.ConfigKeys;
 import com.reportdesk.config.PluginConfig;
 import com.reportdesk.core.AuditEntry;
+import com.reportdesk.core.Page;
 import com.reportdesk.core.Report;
 import com.reportdesk.core.ReportFilter;
 import com.reportdesk.core.ReportPriority;
@@ -611,7 +612,7 @@ public final class WebApiServer {
         require(session, "assign");
         JsonObject body = body(exchange);
         String staffName = string(body, "staff");
-        boolean transfer = "transfer".equals(action);
+        WebReportActions.Assignment assignment = WebReportActions.Assignment.fromAction(action);
         boolean override = session.permissions().contains("close");
         var outcome =
             callOnMain(
@@ -620,11 +621,14 @@ public final class WebApiServer {
                   if (target == null || !target.hasPermission("reportdesk.admin")) {
                     return null;
                   }
-                  return transfer
-                      ? plugin.reportService().assign(report, ZERO_UUID, session.username(), target)
-                      : plugin
+                  // A "transfer" hands an already-claimed report to another admin; "assign"
+                  // claims an unclaimed one. Keep the mapping in one tested place so the two
+                  // service calls can never be swapped again.
+                  return assignment == WebReportActions.Assignment.TRANSFER
+                      ? plugin
                           .reportService()
-                          .transfer(report, ZERO_UUID, session.username(), target, override);
+                          .transfer(report, ZERO_UUID, session.username(), target, override)
+                      : plugin.reportService().assign(report, ZERO_UUID, session.username(), target);
                 });
         if (outcome == null) {
           sendJson(exchange, 400, Map.of("error", "staff_offline"));
@@ -855,29 +859,40 @@ public final class WebApiServer {
 
   private Map<String, Object> reports(HttpExchange exchange, WebAuth.Session session) {
     Map<String, String> query = query(exchange);
-    ReportFilter filter = filterFrom(query, session);
+    ReportFilter filter = filterFrom(query);
     int page = parseInt(query.get("page"), 1);
     int size = parseInt(query.get("size"), config.pageSize());
     size = Math.max(1, Math.min(size, config.pageSize()));
 
-    var pageResult = plugin.repository().page(filter, page, size);
+    // "mine" is a web-console concept: a web operator has no game UUID, so claims made from
+    // the console are recorded under the claimant's name (WebDto exposes that name as
+    // "claimedBy"). Filter by that name before paging, matching the browser's own filter,
+    // instead of by a synthetic UUID that can never equal a real claim id.
+    List<Report> matches = plugin.repository().filter(filter);
+    if ("mine".equals(query.getOrDefault("status", "all"))) {
+      matches =
+          matches.stream()
+              .filter(report -> WebReportActions.isMine(session.username(), report.claimedByName()))
+              .toList();
+    }
+    Page<Report> paged = Page.of(matches, page, size);
     List<Map<String, Object>> items = new ArrayList<>();
-    for (Report report : pageResult.items()) {
+    for (Report report : paged.items()) {
       items.add(WebDto.report(report));
     }
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("items", items);
-    result.put("page", pageResult.page());
-    result.put("pageSize", pageResult.pageSize());
-    result.put("totalItems", pageResult.totalItems());
-    result.put("totalPages", pageResult.totalPages());
+    result.put("page", paged.page());
+    result.put("pageSize", paged.pageSize());
+    result.put("totalItems", paged.totalItems());
+    result.put("totalPages", paged.totalPages());
     result.put("stats", stats(session));
     result.put("players", callOnMain(this::players));
     return result;
   }
 
-  private ReportFilter filterFrom(Map<String, String> query, WebAuth.Session session) {
+  private ReportFilter filterFrom(Map<String, String> query) {
     String status = query.getOrDefault("status", "all");
     String category = query.getOrDefault("category", "all");
     String priority = query.getOrDefault("priority", "all");
@@ -920,7 +935,8 @@ public final class WebApiServer {
             statuses,
             "all".equals(category) ? "" : category,
             q,
-            "mine".equals(status) ? UUID.nameUUIDFromBytes(session.username().getBytes(StandardCharsets.UTF_8)) : null,
+            // A web operator has no game UUID; "mine" is applied by claimant name in reports().
+            null,
             sortOrder,
             priorities,
             "overdue".equals(status));

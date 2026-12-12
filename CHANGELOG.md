@@ -11,6 +11,24 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### Bug 修复：Web 指派/转派、"我受理的"筛选与 Folia 证据回写（修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了网页管理后台中管理员"指派"与"转派"操作被错误对调的问题：此前点击指派实际执行转派、点击转派实际执行指派，导致两种操作均因报告状态不匹配而失败。修复了后台"我受理的"筛选永远为空的问题：该筛选此前用管理员用户名的合成 UUID 匹配认领人 ID，而认领记录保存的是认领人名称，两者永不相等；现改为在分页前按认领人名称过滤，与前端筛选行为一致。同时修复了 Folia 服务端证据采集异步回写时，用提交时刻的旧报告状态覆盖已被关闭或受理状态的问题，并补齐该路径的报告状态落盘。此外统一了举报命令与聊天输入提示的多语言调用，使面向玩家的消息始终按玩家语言渲染。
+
+ReportDesk 1.3.0 (unreleased) fixes a web-console bug where the "assign" and "transfer" actions were wired to each other's service operations, causing both to fail with a state mismatch. It fixes the "mine" filter that always returned empty because it matched a synthetic UUID derived from the operator name against the claimant id, while claims are persisted under the claimant name; filtering now happens by claimant name before paging, matching the browser's own behaviour. It also fixes a Folia-only race where deferred evidence capture overwrote a report's newer closed or claimed state with the submission-time snapshot, and adds the missing report-state persistence on that path. Player-facing messages in the report command and chat-input flow now consistently use the player's resolved language.
+
+**修复**
+- `WebApiServer#reportRoutes`：`assign` 与 `transfer` 三元表达式的两个服务调用此前相互颠倒，现通过 `WebReportActions.Assignment` 映射集中决定，确保指派作用于未认领报告、转派作用于已认领报告。
+- `WebApiServer#reports`：`status=mine` 此前以 `nameUUIDFromBytes(username)` 作为 `claimedBy` 过滤，与认领时写入的名称不匹配；现改为分页前按认领人名称过滤，并移除伪造 UUID。
+- `ReportService#finalizeNewReport`：Folia 异步证据采集回写此前基于提交时的 `priorityApplied` 快照，可能把已关闭或已受理的报告回退为 OPEN；现按报告 id 重读当前状态再附加证据，报告已被删除时不再复活，并补写合并后的报告状态。
+
+**优化**
+- `ReportCommand`、`ChatInputService`：将面向玩家的提示由 `plugin.messages()` 统一改为 `plugin.messagesFor(player)`，使 per-player 语言开关对每个提示生效；控制台/非玩家路径仍使用服务器默认语言。
+
+**测试**
+- 新增 `WebReportActionsTest`（6 项）：守护 assign/transfer 映射、大小写不敏感、未知动作回退以及"我受理的"名称匹配。
+- `./gradlew test build` 全绿。
+
 ### 网页管理后台 12 语言适配（功能，2026-12-12）
 
 ReportDesk 1.3.0（未发布）为内置网页管理后台新增与插件完全一致的 12 语言适配，语言集合与游戏内语言包一一对应：简体中文、英文、繁体中文、葡萄牙语（巴西）、西班牙语、俄语、德语、法语、土耳其语、波兰语、日语、韩语。后台登录页与顶栏均提供语言选择器，选择即时生效并在刷新后保留；未手动选择时按「浏览器语言 → 服务器默认语言 → 简体中文」顺序探测。翻译以运行时字典方式注入，覆盖静态文案、动态渲染文案、提示消息、CSV 表头与文件名，分类名称也随所选语言切换。新增两个免鉴权只读端点仅暴露内置翻译字典，语言码走白名单校验，阻断路径穿越。同时修正了客户端 `zh-Hant-*` 标签被误判为简体中文的问题。

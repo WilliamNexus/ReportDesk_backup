@@ -172,7 +172,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(
                   MessageKeys.GENERAL_INVALID_INPUT,
                   Map.of("reason", reasonName(targetCheck.reason()))));
@@ -245,7 +245,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(MessageKeys.GENERAL_USAGE, Map.of("usage", "/report view <id>")));
 
       return;
@@ -266,7 +266,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", String.valueOf(id))));
 
       return;
@@ -297,7 +297,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(
                   MessageKeys.GENERAL_USAGE, Map.of("usage", "/report reply <id> <message...>")));
 
@@ -334,7 +334,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(MessageKeys.GENERAL_USAGE, Map.of("usage", "/report replies <id> [page]")));
 
       return;
@@ -386,7 +386,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(MessageKeys.GENERAL_REPORT_NOT_FOUND, Map.of("id", String.valueOf(id))));
 
       return null;
@@ -493,7 +493,7 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
         player.sendMessage(
             plugin
-                .messages()
+                .messagesFor(player)
                 .prefixed(
                     MessageKeys.GENERAL_USAGE,
                     Map.of("usage", "/report history view <id>")));
@@ -504,13 +504,13 @@ public final class ReportCommand implements CommandExecutor, TabCompleter {
 
         player.sendMessage(
             plugin
-                .messages()
+                .messagesFor(player)
                 .prefixed(
                     MessageKeys.REPORT_HISTORY_UNKNOWN_FILTER, Map.of("filter", args[1])));
 
         player.sendMessage(
             plugin
-                .messages()
+                .messagesFor(player)
                 .prefixed(
                     MessageKeys.GENERAL_USAGE,
                     Map.of("usage", "/report history [all|open|claimed|resolved|rejected|duplicate|auto-closed] [page]")));

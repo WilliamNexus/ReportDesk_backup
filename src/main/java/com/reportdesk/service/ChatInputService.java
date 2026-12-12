@@ -70,7 +70,7 @@ public final class ChatInputService {
 
     player.sendMessage(
         plugin
-            .messages()
+            .messagesFor(player)
             .prefixed(promptKey, placeholders == null ? java.util.Map.of() : placeholders));
   }
 
@@ -107,7 +107,7 @@ public final class ChatInputService {
 
       player.sendMessage(
           plugin
-              .messages()
+              .messagesFor(player)
               .prefixed(
                   MessageKeys.GENERAL_INVALID_INPUT,
                   java.util.Map.of("reason", plugin.messagesFor(player).plain(MessageKeys.GENERAL_NONE))));

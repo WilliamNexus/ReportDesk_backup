@@ -911,13 +911,30 @@ public final class ReportService {
 
                   if (captured != null) {
 
+                    // This callback runs on the target's region thread, after the submitting
+                    // thread has already stored the report and may have auto-closed it (or an
+                    // admin may have claimed/closed it). Re-read the CURRENT state and attach
+                    // evidence to that, never to the stale priorityApplied snapshot — otherwise
+                    // put() here would revert a close/claim back to OPEN.
+                    var current = plugin.repository().get(priorityApplied.id());
+                    if (current.isEmpty()) {
+                      // The report was deleted while evidence capture was in flight; do not
+                      // resurrect it. The captured snapshot is still worth keeping on disk.
+                      plugin.storage().saveEvidence(captured);
+                      return;
+                    }
+
                     Report withEvidence =
-                        priorityApplied.withEvidence(
-                            EvidenceMeta.of(captured), System.currentTimeMillis());
+                        current.get()
+                            .withEvidence(EvidenceMeta.of(captured), System.currentTimeMillis());
 
                     plugin.repository().put(withEvidence);
 
                     plugin.storage().saveEvidence(captured);
+
+                    // Persist the merged state too: the evidence meta lives on the report, and
+                    // the synchronous path below has already written the pre-evidence version.
+                    plugin.storage().saveReport(withEvidence);
 
                     fireEvidenceCaptured(withEvidence, captured);
                   }
