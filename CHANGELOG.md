@@ -1244,3 +1244,21 @@ The 1.0.0 release also establishes the project's engineering baseline: the ten h
 - **数据文件**（均位于插件数据目录，拷目录即可迁移）：`data/reports.json`（schema v2 + `reports.log` WAL）、`data/pending-notices.json`、`data/watchlist.json`、`data/evidence/evidence-<id>.json`、`data/export/*.csv`、`audit/audit-YYYY-MM-DD.log`、`backups/` 备份轮转目录。
 
 ---
+
+## Release 1.3.0 — Documentation Refresh (2026-12-12)
+
+本次更新从零全面重写了项目 README.md，基于当前源码与配置描述符重新梳理了功能、命令、权限、配置分区、Web 控制台与开发者 API 文档，并统一使用新的封面图标。本次为纯文档变更，不涉及任何运行时代码或配置行为。
+
+This release rewrites README.md from scratch against the current source tree and plugin descriptors, reorganizing the coverage of features, commands, permissions, configuration sections, the web console and the developer API, and adopting the refreshed cover icon. This is a documentation-only change with no runtime code or configuration behaviour changes.
+
+### 1.3.0 更新一览（2026-12-12）
+
+**文档**
+- 从零重写 README.md：新增目录、兼容性矩阵、快速开始、玩家与管理员流程、功能总览、命令与权限速查、配置分区说明、Web 控制台使用与安全建议、HTTP API 概览。
+- 新增「开发者 API」章节，覆盖 `ReportDeskAPIProvider` 获取方式、只读查询、异步写入操作、6 类 SPI 扩展点、12 个事件与线程模型契约。
+- 新增「架构与设计约束」章节，明确 api-version 固定、配置阈值外置、增强层默认关闭与主线程禁止 IO 等硬性约定。
+- 更新封面图标为 `icon/ReportDesk.png`，并清理被替代的旧图标文件。
+
+**配置**
+- 无配置结构变更；README 中对 `config.yml` 各分区的说明与当前默认配置保持一致。
+
