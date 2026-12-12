@@ -11,6 +11,25 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：玩家目录页"返回/主页"按钮无响应（修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了管理 GUI"玩家目录"页面点击底部"返回"按钮没有任何反应的问题：该页面在渲染时正常放置了位于 48 号槽位的返回按钮，但点击分发逻辑 `clickPlayers` 只处理了主页槽位（52），遗漏了返回槽位（48），导致点击落空后进入玩家名匹配分支并因空值被静默忽略。现将该页面的返回槽位与主页槽位合并处理，点击任一按钮均返回管理主页，与其他管理页面（举报统计、监控列表、配置分区等）的返回行为保持一致。同时新增源码守卫测试，确保该页面渲染返回按钮与点击处理始终保持配对。
+
+ReportDesk 1.3.0 (unreleased) fixes the admin GUI "Players Directory" page where clicking the bottom "Back" button did nothing. The page rendered the back button at slot 48, but the click dispatcher `clickPlayers` only handled the hub slot (52) and omitted the back slot (48), so the click fell through to the player-name lookup and was silently ignored on a null value. The back slot and hub slot are now handled together and both return to the admin hub, matching the back behaviour of the other admin pages (report stats, watchlist, config sections, etc.). A source-level regression guard now keeps the rendered button and its click handler paired.
+
+**修复**
+- `AdminGuiService#clickPlayers`：将 `BACK_SLOT`（48）与 `HUB_SLOT`（52）合并到同一分支，点击"返回"或"主页"均可正常返回管理主页；此前返回按钮因无对应分支而点击无效。
+
+**测试**
+- 新增 `AdminGuiBackButtonTest#playersDirectoryRendersBackButtonAndHandlesTheBackSlot`：读取 `AdminGuiService` 源码，断言 `openPlayers` 渲染返回按钮且 `clickPlayers` 处理 `BACK_SLOT`，防止二者再次脱节。
+- `./gradlew test build` 全绿，新增回归测试单独运行通过。
+
+**配置**
+- 本次改动未新增或修改配置项，返回槽位沿用既有底栏布局常量。
+
+**安全**
+- 本次改动未涉及权限、输入校验或存储逻辑。
+
 ### 配置中心界面改版：友好名称、概览统计与响应式布局（优化，2026-12-12）
 
 ReportDesk 1.3.0（未发布）对网页管理后台的「配置中心」页面进行了系统性改版，解决了配置项标题与说明长期重复显示英文路径的问题：后端在 bootstrap 数据中下发每个配置项的本地化友好名称与说明以及分类名称与描述，前端据此渲染可读标题、用途说明与技术路径三层信息，并标注取值类型与「重启后生效」提示。页面顶部新增可热更新项数、未保存修改数、需重启项数与分类数四项概览卡片；左侧分类导航补齐图标并按已修改数量高亮；配置项列表改为卡片布局，对已偏离默认值的条目提供边框强调与快捷重置，新增「仅看修改」筛选与保存按钮未保存数量角标。同时补齐既有图标集并对移动端做响应式适配：窄屏下概览自动折为两列、分类导航转为横向滚动条、配置项行改为单列全宽布局。所有业务阈值与文案仍来源于配置文件与语言文件，未在代码中硬编码。

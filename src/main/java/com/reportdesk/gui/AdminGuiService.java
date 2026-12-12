@@ -2456,7 +2456,7 @@ public final class AdminGuiService {
       return;
     }
 
-    if (slot == HUB_SLOT) {
+    if (slot == BACK_SLOT || slot == HUB_SLOT) {
 
       openHub(player);
 
