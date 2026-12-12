@@ -2535,11 +2535,11 @@ function applyBootstrapPresentation() {
 async function loadAll() {
   if (!token) return;
   try {
-    const [bootstrap, snapshot, watchlist, auditData] = await Promise.all([
+    // Core data is readable by every authenticated account. Keep these two in Promise.all:
+    // if either fails the console genuinely cannot render, so the outer catch reports it.
+    const [bootstrap, snapshot] = await Promise.all([
       api('/api/bootstrap'),
       api('/api/snapshot'),
-      api('/api/watchlist'),
-      api('/api/audit?page=1'),
     ]);
     boot = bootstrap;
     CATEGORIES = bootstrap.categories || [];
@@ -2564,10 +2564,23 @@ async function loadAll() {
     });
     CONFIG_DEFS.forEach(k => { CFG[k.path] = k.value; });
     reports = snapshot.items || [];
-    watch = (watchlist.items || []).map(x => ({
-      staff: currentUser ? currentUser.name : '', target: x.target, at: x.at,
-    }));
-    audit = auditData.items || [];
+
+    // These two endpoints are permission-gated on the server (watchlist needs "watch",
+    // audit needs "admin"). A restricted account gets 403 for one or both; that must only
+    // hide that section, never block loading of the rest of the console. Degrade each to
+    // an empty collection independently so the previous Promise.all could not fail the
+    // whole login flow for operators without those permissions.
+    try {
+      const watchlist = await api('/api/watchlist');
+      watch = (watchlist.items || []).map(x => ({
+        staff: currentUser ? currentUser.name : '', target: x.target, at: x.at,
+      }));
+    } catch (_) { watch = []; }
+    try {
+      const auditData = await api('/api/audit?page=1');
+      audit = auditData.items || [];
+    } catch (_) { audit = []; }
+
     applyBootstrapPresentation();
     rerender();
   } catch (e) {

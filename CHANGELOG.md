@@ -758,6 +758,22 @@ ReportDesk 1.3.0 (unreleased) fixes five defects found during a code review. The
 
 ---
 
+### 修复：受限账号登录后网页控制台无法加载（回归修复，2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了上一批权限加固引入的回归。网页控制台的引导流程 `loadAll()` 此前在一个 `Promise.all` 中并行拉取配置引导、举报快照、关注列表与审计日志四个端点；上一批为关注列表（需 `watch`）与审计日志（需 `admin`）补上了服务端权限校验后，仅持有部分权限的受限账号在登录时会收到这两个端点的 403 响应，导致整个 `Promise.all` 拒绝、`boot` 与 `reports` 等核心数据均未赋值。由于 `doLogin()` 用同一 `catch` 捕获该错误，登录成功的受限账号反而看到"账户名或密码错误"提示且无法进入控制台。现在核心数据（任何已登录账号均可读取的 `/api/bootstrap` 与 `/api/snapshot`）仍并行加载，受权限保护的关注列表与审计日志改为各自独立的 `try/catch`，任一被拒时降级为空集合，不再阻断控制台其余部分。
+
+ReportDesk 1.3.0 (unreleased) fixes a regression introduced by the previous authorization hardening. The browser console's bootstrap routine `loadAll()` previously fetched configuration bootstrap, report snapshot, watchlist and audit log inside a single `Promise.all`. After the previous batch added server-side permission checks to the watchlist (`watch`) and audit (`admin`) endpoints, a restricted account with only a subset of permissions received 403 from those two reads, rejecting the whole `Promise.all` and leaving core state such as `boot` and `reports` unset. Because `doLogin()` catches that error with the same handler as a bad login, a successfully authenticated restricted operator saw a "wrong credentials" message and could not enter the console. Core data readable by any authenticated account (`/api/bootstrap` and `/api/snapshot`) is still fetched together, while the permission-gated watchlist and audit reads now have independent `try/catch` blocks and degrade to empty collections instead of blocking the rest of the console.
+
+**修复**
+- 网页控制台 `loadAll()` 将受权限保护的 `/api/watchlist` 与 `/api/audit` 从核心 `Promise.all` 中拆出，各自独立容错并降级为空集合，受限账号不再因 403 而无法加载控制台。
+- 保留 `/api/bootstrap` 与 `/api/snapshot` 的并行加载，核心数据读取失败仍按原逻辑提示用户。
+
+**测试**
+- 新增 `WebPanelLoadAllTest`（2 项源码守卫：核心端点合并加载、受限端点隔离并降级为空）。
+- `./gradlew test build` 全绿，418 项测试 0 失败。
+
+---
+
 ## Release 1.2.0
 
 **发布日期** 2026-11-14 · **标签** `v1.2.0` · **产物** `ReportDesk-1.2.0.jar` · **许可证** GNU General Public License v3.0 only
