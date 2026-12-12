@@ -82,7 +82,11 @@ import org.bukkit.entity.Player;
  */
 public final class WebApiServer {
 
-  private static final String INDEX_RESOURCE = "/web/index.html";
+  // JavaPlugin#getResource delegates to PluginClassLoader#getResource, whose resource names are
+  // class-relative and must NOT start with '/'. A leading slash makes the lookup always return
+  // null on a server even though the page is bundled (Class#getResourceAsStream, used by tests,
+  // accepts the slash and hid this bug).
+  private static final String INDEX_RESOURCE = "web/index.html";
 
   /**
    * Placeholder served when the bundled page cannot be found. Kept as a constant so the hot-swap

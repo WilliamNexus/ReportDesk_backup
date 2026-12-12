@@ -11,6 +11,26 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：浏览器 Web 控制台始终显示 "Web UI missing" 占位页（2026-12-12）
+
+ReportDesk 1.3.0（未发布）修复了 Web API 已正常监听端口、jar 中也已打入 `web/index.html`，但浏览器访问仍只看到 "Web UI missing / web/index.html is not bundled." 占位页的问题。根因是 `WebApiServer` 通过 `plugin.getResource("/web/index.html")` 读取页面，而 Bukkit/Paper 的 `JavaPlugin#getResource` 最终委托给插件 `ClassLoader#getResource`，其资源名不以 `/` 开头，前导斜杠导致查找永远返回 `null`；既有测试使用 `Class#getResourceAsStream("/web/index.html")`，该方法接受斜杠，因而掩盖了这个缺陷。本次改为无前导斜杠的 `web/index.html`，并新增按运行时查找方式编写的回归测试与源码守卫。
+
+ReportDesk 1.3.0 (unreleased) fixes the browser console showing only the "Web UI missing / web/index.html is not bundled." placeholder even though the Web API was listening and the jar contained `web/index.html`. The root cause was `WebApiServer` reading the page via `plugin.getResource("/web/index.html")`: Bukkit/Paper's `JavaPlugin#getResource` delegates to the plugin `ClassLoader#getResource`, whose resource names have no leading slash, so the leading slash always returned `null`. Existing tests used `Class#getResourceAsStream("/web/index.html")`, which accepts the slash and hid the defect. The lookup now uses `web/index.html`, with a regression test exercising the runtime lookup path and a source guard preventing a repeat.
+
+**修复**
+- `WebApiServer.INDEX_RESOURCE` 由 `/web/index.html` 改为 `web/index.html`，与 `JavaPlugin#getResource` 的类加载器资源名规则一致，页面可正常加载并缓存。
+- 原占位页逻辑保留：仅当运行时确实找不到页面时才提示，且每分钟最多警告一次。
+
+**测试**
+- 新增 `WebIndexResourceTest`：验证 `ClassLoader` 可按 `web/index.html` 找到页面、带前导斜杠时找不到，并源码守卫 `INDEX_RESOURCE` 不再写回斜杠形式。
+- `./gradlew test build` 全绿。
+
+**配置**
+- 未新增或修改配置项；`web-api.enabled` / `bind` / `port` 行为不变。
+
+**安全**
+- 本次仅修正资源路径，未改变静态页面的 `/` 与 `/index.html` 白名单及无路径穿越的路由规则。
+
 ### 修复：按玩家客户端语言的界面渲染未覆盖 GUI 与管理命令（2026-12-12）
 
 ReportDesk 1.3.0（未发布）修复了按玩家客户端语言自动切换显示语言只作用于 `/report` 聊天提示的问题。此前 `PlayerLanguageResolver` 能正确识别并缓存玩家语言，但 GUI 面板（举报菜单、管理面板、历史记录等）、`/reports` 管理命令与部分视图服务仍固定使用服务器默认语言渲染，导致玩家把客户端切换为英文等受支持语言后，打开任何菜单看到的仍是默认中文。本次改动把 GUI 与 admin GUI 的渲染统一接到「当前查看者」语言上下文，管理命令与视图输出改为按命令发送者解析消息，并让面向玩家的消息走 `messagesFor(player)`；新增源码守卫测试，防止渲染层重新写死默认语言。
