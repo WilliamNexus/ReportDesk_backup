@@ -327,6 +327,61 @@ config:
     assertEquals(List.of(), empty.categoryDescription("cheating"));
   }
 
+  @Test
+  void legacyLightBlueTagIsNormalizedToAValidColour() {
+
+    // MiniMessage has no <light_blue> tag (the aqua tag is §b). Unknown tags are emitted
+    // verbatim, which is why a Java client once showed "<light_blue>ReportDesk</light_blue>"
+    // in chat. The renderer must rewrite the alias before deserialization.
+    assertEquals("<aqua>Hi</aqua>", Messages.normalizeColorAliases("<light_blue>Hi</light_blue>"));
+    assertEquals(
+        "<aqua><bold>RD</bold></aqua>",
+        Messages.normalizeColorAliases("<light_blue><bold>RD</bold></light_blue>"));
+    // Idempotent, and leaves ordinary text / unknown non-colour tags untouched.
+    assertEquals("<aqua>Hi</aqua>", Messages.normalizeColorAliases("<aqua>Hi</aqua>"));
+    assertEquals("<gray>Hi</gray>", Messages.normalizeColorAliases("<gray>Hi</gray>"));
+    assertEquals(null, Messages.normalizeColorAliases(null));
+  }
+
+  @Test
+  void staleLangFileWithLightBluePrefixRendersColourInsteadOfLeakingTags() {
+
+    // Simulates an on-disk lang file left over from the old release: the jar no longer
+    // overwrites it, so the render layer itself must keep the prefix from leaking tags.
+    Messages messages =
+        Messages.fromMap(
+            Map.of(
+                "prefix",
+                "<light_blue><bold>ReportDesk</bold></light_blue> <dark_gray>»</dark_gray> ",
+                "body", "<white>hello</white>"),
+            "en_US");
+
+    String prefixed = messages.prefixed("body", Map.of());
+
+    assertFalse(prefixed.contains("light_blue"), "must not leak the raw tag: " + prefixed);
+    assertTrue(prefixed.contains("§b"), "prefix must render as aqua/§b: " + prefixed);
+    assertEquals("ReportDesk » hello", Messages.stripColors(prefixed));
+  }
+
+  @Test
+  void everyBundledLanguageHasALeakFreePrefix() {
+
+    for (String language :
+        List.of(
+            "zh_CN", "zh_TW", "en_US", "de_DE", "es_ES", "fr_FR", "ja_JP", "ko_KR", "pl_PL",
+            "pt_BR", "ru_RU", "tr_TR")) {
+
+      Messages messages = loadBundled(language);
+      String prefix = messages.component(MessageKeys.PREFIX);
+
+      assertFalse(
+          prefix.contains("<"),
+          language + " prefix leaked a MiniMessage tag: " + prefix);
+      assertTrue(prefix.contains("§b"), language + " prefix lost its aqua colour: " + prefix);
+      assertTrue(prefix.contains("ReportDesk"), language + " prefix lost its text: " + prefix);
+    }
+  }
+
   private static Messages loadBundled(String language) {
 
     try (InputStream input = MessagesTest.class.getResourceAsStream("/lang/" + language + ".yml")) {

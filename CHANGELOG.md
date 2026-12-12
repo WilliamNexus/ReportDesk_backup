@@ -11,6 +11,26 @@
 
 ### 1.0.0 更新一览（2026-11-21，持续更新中）
 
+### 修复：消息前缀在 Java 客户端原样显示 `<light_blue>` 标签（2026-12-12）
+
+ReportDesk 1.0.0（未发布）修复了所有聊天消息前缀在 Java 版客户端被原样显示为 `<light_blue>ReportDesk</light_blue> »` 的问题。根因是内置语言包的前缀使用了 MiniMessage 并不存在的颜色标签 `light_blue`：MiniMessage 4.23 对未知标签采取原样透传，渲染后的 legacy 字符串因此把 `<light_blue>`/`</light_blue>` 当作普通文本发给客户端，只有其中的 `<bold>` 与 `<dark_gray>` 被正确解析，导致「ReportDesk」显示为粗体白色而非浅蓝色。本次将 12 份语言包前缀改为受支持的 `aqua` 标签（渲染为 `§b`，视觉与预期一致），并在消息渲染层新增 `normalizeColorAliases()`：在 MiniMessage 反序列化前把遗留的 `light_blue` 标签归一化为 `aqua`，使服务器上未被 jar 覆盖的旧语言文件也能正确显示颜色、不再泄漏标签。该归一化幂等且只匹配完整标签 token，不影响普通文本与通过 unparsed 占位符插入的玩家输入。
+
+ReportDesk 1.0.0 (unreleased) fixes chat message prefixes appearing verbatim as `<light_blue>ReportDesk</light_blue> »` on Java clients. The root cause was that the bundled lang files used a `light_blue` colour tag that MiniMessage does not define: MiniMessage 4.23 passes unknown tags through verbatim, so the rendered legacy string delivered `<light_blue>`/`</light_blue>` to the client as literal text while only `<bold>` and `<dark_gray>` were resolved, making "ReportDesk" bold white instead of light blue. This release changes the prefix in all 12 language packs to the supported `aqua` tag (rendering as `§b`, visually identical to the intent) and adds `normalizeColorAliases()` in the render layer: legacy `light_blue` tags are rewritten to `aqua` before MiniMessage deserialization, so old on-disk lang files that the jar does not overwrite also render the colour correctly instead of leaking tags. The rewrite is idempotent, matches only whole tag tokens, and leaves ordinary text and unparsed player placeholders untouched.
+
+**修复**
+- 12 份内置语言包的前缀从 `light_blue` 改为合法的 `aqua` 标签，Java 客户端不再原样打印颜色标签。
+- `Messages.renderComponent()` 新增 `normalizeColorAliases()`，把旧语言文件中的 `light_blue` 开始/结束标签归一化为 `aqua`，兼容未被覆盖的磁盘旧文件。
+
+**优化**
+- 前缀颜色归一化为纯字符串替换，幂等且零额外开销，只在模板含该标签时触发。
+
+**测试**
+- `MessagesTest` 新增 3 个用例：别名归一化正确性/幂等性、旧语言文件前缀不再泄漏标签、12 份内置语言包前缀均渲染为 `§b` 且不含裸标签。
+- `./gradlew test build` 全绿（459 项测试 0 失败）。
+
+**配置**
+- 未新增或修改配置项；本次为消息渲染与内置语言包修复，不受 config.yml 阈值影响。
+
 ### 新增：面向其它插件的联动 API（2026-12-12）
 
 ReportDesk 1.0.0（未发布）新增了面向第三方插件作者的完整联动 API，涵盖统一入口、只读查询、写操作、生命周期事件与 SPI 扩展点。第三方现在可以通过 `ReportDeskAPIProvider.get()` 或 Bukkit `ServicesManager` 获取稳定的 `ReportDeskAPI` 契约，用只读查询接口安全地读取举报快照，用返回 `CompletableFuture` 的动作接口提交/受理举报（所有写入自动调度回主线程并复用既有服务层，携带稳定的 `ActionStatus` 结果码），并注册提交拦截、分类提供、证据补充、裁决建议、通知与处罚通道等扩展。本次同时补齐了重开、删除、备注、回复、批量结案与结案前（可取消）等事件，并修正了此前 README/SPI Javadoc 中引用了不存在入口的问题。所有新增 SPI 默认无副作用、异常隔离，不新增任何高频事件监听，`api-version` 保持 `'1.20'` 不变。

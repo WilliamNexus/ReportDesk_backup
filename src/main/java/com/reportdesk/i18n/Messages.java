@@ -448,7 +448,7 @@ public final class Messages {
     // §x-hex run that clients display as garbage. Downgrade gradient tags to a solid colour of
     // the first gradient stop before rendering, and key the static caches on the downgraded text
     // so the rewrite happens exactly once per distinct template.
-    final String usable = downgradeGradients(template);
+    final String usable = normalizeColorAliases(downgradeGradients(template));
 
     try {
 
@@ -533,6 +533,26 @@ public final class Messages {
     String opened = GRADIENT_OPEN.matcher(template).replaceAll("<color:#$1>");
 
     return opened.replace("</gradient>", "</color>");
+  }
+
+  /**
+   * Rewrites MiniMessage colour tags that look valid but are not part of Adventure's supported
+   * tag vocabulary. {@code light_blue} is the notable one: an earlier release of the bundled lang
+   * files used {@code <light_blue>} for the message prefix, but MiniMessage does not define that
+   * tag (the correct name is {@code aqua}, i.e. {@code §b}). Unknown tags are emitted verbatim by
+   * MiniMessage, so on a Java client the prefix rendered as the literal text
+   * {@code <light_blue>ReportDesk</light_blue>}. With this rewrite in place a server that still
+   * has an old on-disk lang file (which the jar deliberately does not overwrite) also renders the
+   * intended colour instead of leaking tags. The rewrite is idempotent and only touches exact
+   * tag tokens, so ordinary message text and user placeholders are unaffected.
+   */
+  static String normalizeColorAliases(String template) {
+
+    if (template == null || template.indexOf("light_blue") < 0) {
+      return template;
+    }
+
+    return template.replace("<light_blue>", "<aqua>").replace("</light_blue>", "</aqua>");
   }
 
   /** Converts a rendered component to the legacy string the Bukkit boundary consumes. */
