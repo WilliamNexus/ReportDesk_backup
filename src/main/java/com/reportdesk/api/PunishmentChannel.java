@@ -26,8 +26,15 @@ import com.reportdesk.core.Verdict;
  * SPI for third-party punishment executors (economy fines, jail plugins, custom
  * demotion chains, etc.).
  *
- * <p>Implement this interface in your plugin and register it with
- * {@link com.reportdesk.ReportDeskPlugin#punishmentChannelRegistry()}:
+ * <p>Implement this interface in your plugin and register it through the public API:
+ *
+ * <pre>{@code
+ * ReportDeskAPIProvider.get().ifPresent(api ->
+ *     api.extensions().punishmentChannels().register(new EconomyFine()));
+ * }</pre>
+ *
+ * <p>The legacy direct accessor {@link com.reportdesk.ReportDeskPlugin#punishmentChannelRegistry()}
+ * still works:
  *
  * <pre>{@code
  * public class EconomyFine implements PunishmentChannel {

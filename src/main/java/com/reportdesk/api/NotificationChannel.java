@@ -25,8 +25,15 @@ import java.util.Map;
 /**
  * SPI for third-party notification channels (Discord, QQ, email, etc.).
  *
- * <p>Implement this interface in your plugin and register it with
- * {@link com.reportdesk.ReportDeskPlugin#notificationChannelRegistry()}:
+ * <p>Implement this interface in your plugin and register it through the public API:
+ *
+ * <pre>{@code
+ * ReportDeskAPIProvider.get().ifPresent(api ->
+ *     api.extensions().notificationChannels().register(new DiscordChannel()));
+ * }</pre>
+ *
+ * <p>The legacy direct accessor {@link com.reportdesk.ReportDeskPlugin#notificationChannelRegistry()}
+ * still works:
  *
  * <pre>{@code
  * public class DiscordChannel implements NotificationChannel {
@@ -45,7 +52,7 @@ import java.util.Map;
  *   public void onReopened(Report report, String staffName, Map<String, String> placeholders) {}
  * }
  *
- * // In your plugin's onEnable:
+ * // In your plugin's onEnable (legacy direct accessor):
  * ReportDeskPlugin.reportDesk().notificationChannelRegistry()
  *     .register(new DiscordChannel());
  * }</pre>

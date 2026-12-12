@@ -35,10 +35,17 @@ import com.reportdesk.core.ReportStatus;
 import com.reportdesk.core.ReportSubmissionService;
 import com.reportdesk.core.SmartPriorityPolicy;
 import com.reportdesk.core.Verdict;
+import com.reportdesk.api.SubmitInterceptor;
 import com.reportdesk.event.ReportPreSubmitEvent;
+import com.reportdesk.event.ReportBulkClosedEvent;
 import com.reportdesk.event.ReportClaimedEvent;
 import com.reportdesk.event.ReportClosedEvent;
+import com.reportdesk.event.ReportDeletedEvent;
 import com.reportdesk.event.ReportEvidenceCapturedEvent;
+import com.reportdesk.event.ReportNoteAddedEvent;
+import com.reportdesk.event.ReportPreCloseEvent;
+import com.reportdesk.event.ReportReplyAddedEvent;
+import com.reportdesk.event.ReportReopenedEvent;
 import com.reportdesk.event.ReportStatusChangedEvent;
 import com.reportdesk.event.ReportSubmittedEvent;
 import com.reportdesk.i18n.MessageKeys;
@@ -127,6 +134,17 @@ public final class ReportService {
           ReportSubmissionService.SubmitReason.CANCELLED, Map.of("player", targetName));
     }
 
+    // Third-party submit interceptors (SPI). A deny cancels the submission like the event; an
+    // annotation is appended to the detail. Registry isolates throwing providers.
+    String effectiveDetail = detail == null ? "" : detail;
+    var interceptorResult = runSubmitInterceptors(reporter, targetName, category, effectiveDetail, reportedFrom);
+    if (!interceptorResult.allowed()) {
+      return ReportSubmissionService.SubmitResult.error(
+          ReportSubmissionService.SubmitReason.CANCELLED,
+          Map.of("player", targetName, "reason", interceptorResult.denyMessage()));
+    }
+    effectiveDetail = interceptorResult.effectiveDetail();
+
     ReportSubmissionService.SubmitRequest request =
         new ReportSubmissionService.SubmitRequest(
             reporter.getUniqueId(),
@@ -136,7 +154,7 @@ public final class ReportService {
             onlineTarget != null,
             reporter.getFirstPlayed(),
             category,
-            detail,
+            effectiveDetail,
             bypassLimits,
             false,
             chatSelections,
@@ -489,9 +507,21 @@ public final class ReportService {
       }
     }
 
-    Report from = report;
-
     String closeActor = staffName == null || staffName.isBlank() ? "console" : staffName;
+
+    // Cancellable ecosystem hook: a third-party plugin may veto this closure.
+    ReportPreCloseEvent preClose =
+        new ReportPreCloseEvent(report, verdict, staffId, closeActor, safeNote);
+    try {
+      Bukkit.getPluginManager().callEvent(preClose);
+    } catch (Throwable ignored) {
+      // A misbehaving listener must not break the close path.
+    }
+    if (preClose.isCancelled()) {
+      return OpResult.fail(MessageKeys.GENERAL_CANCELLED, Map.of("id", String.valueOf(report.id())));
+    }
+
+    Report from = report;
 
     Report updated =
         report.withClosed(
@@ -564,6 +594,8 @@ public final class ReportService {
             note,
             now);
 
+    List<Report> actuallyClosed = new java.util.ArrayList<>();
+
     for (Report updated : plan.toClose()) {
 
       Report original = plugin.repository().get(updated.id()).orElse(updated);
@@ -577,7 +609,17 @@ public final class ReportService {
       plugin.notification().onClosed(updated, staffName);
 
       plugin.punishment().apply(updated, verdict, staffName);
+
+      actuallyClosed.add(updated);
     }
+
+    fireBulkClosed(
+        actuallyClosed,
+        verdict,
+        staffName,
+        plan.closed(),
+        plan.skipped(),
+        plan.missing());
 
     // One consolidated audit entry for the whole batch, not one line per report.
 
@@ -641,6 +683,8 @@ public final class ReportService {
 
     plugin.auditActor("REOPEN", actor, report.id(), "");
 
+    fireReopened(updated, new java.util.UUID(0L, 0L), actor);
+
     plugin.notification().onReopened(updated, actor);
 
     return OpResult.ok(
@@ -667,6 +711,8 @@ public final class ReportService {
     plugin.storage().deleteEvidence(report.id());
 
     plugin.auditActor("DELETE", staffName == null ? "console" : staffName, report.id(), report.targetName());
+
+    fireDeleted(report, staffName == null ? "console" : staffName);
 
     return OpResult.ok(
         MessageKeys.ADMIN_DELETED, Map.of("id", String.valueOf(report.id())), report);
@@ -716,6 +762,8 @@ public final class ReportService {
     update(updated);
 
     plugin.auditActor("NOTE", actor, report.id(), text.trim());
+
+    fireNoteAdded(updated, note);
 
     return OpResult.ok(
         MessageKeys.ADMIN_NOTE_ADDED, Map.of("id", String.valueOf(updated.id())), updated);
@@ -817,6 +865,8 @@ public final class ReportService {
     update(updated);
 
     plugin.auditActor(staff ? "REPLY" : "PLAYER_REPLY", replyActor, report.id(), text.trim());
+
+    fireReplyAdded(updated, reply);
 
     if (settings.notifyOnReply()) {
 
@@ -965,9 +1015,56 @@ public final class ReportService {
         updated.id(),
         updated.targetName() + " | " + updated.category());
 
+    // Third-party evidence providers may attach structured facts as staff notes.
+    updated = applyEvidenceProviders(updated);
+
     plugin.notification().onCreated(updated);
 
     return garbageAutoClose(updated);
+  }
+
+  /**
+   * Appends facts from registered evidence providers as audit-visible system notes. Each provider
+   * is isolated by the registry; IO is never performed on this (main) thread by this method.
+   */
+  private Report applyEvidenceProviders(Report report) {
+    var registry = plugin.evidenceProviders();
+    if (registry == null || registry.size() == 0) {
+      return report;
+    }
+    Report result = report;
+    long now = System.currentTimeMillis();
+    final Report target = result;
+    java.util.List<com.reportdesk.core.ReportNote> notes = new java.util.ArrayList<>();
+    registry.dispatch(
+        provider -> {
+          java.util.List<Map.Entry<String, String>> facts;
+          try {
+            facts = provider.facts(target);
+          } catch (Throwable throwable) {
+            return; // isolated
+          }
+          if (facts == null) {
+            return;
+          }
+          for (Map.Entry<String, String> fact : facts) {
+            if (fact == null || fact.getKey() == null || fact.getKey().isBlank()) {
+              continue;
+            }
+            String text = "[" + provider.id() + "] " + fact.getKey() + "=" + (fact.getValue() == null ? "" : fact.getValue());
+            notes.add(new com.reportdesk.core.ReportNote(
+                new java.util.UUID(0L, 0L), "evidence-provider", now, text));
+          }
+        });
+    for (com.reportdesk.core.ReportNote note : notes) {
+      result = result.withNote(note, now);
+    }
+    if (notes.isEmpty()) {
+      return report;
+    }
+    plugin.repository().put(result);
+    plugin.storage().saveReport(result);
+    return result;
   }
 
   private Report applyPriority(Report report) {
@@ -1181,6 +1278,105 @@ public final class ReportService {
 
       // A misbehaving listener must never break the submission path.
     }
+  }
+
+  private void fireReopened(Report report, UUID staffId, String staffName) {
+    try {
+      Bukkit.getPluginManager().callEvent(new ReportReopenedEvent(report, staffId, staffName));
+    } catch (Throwable ignored) {
+    }
+  }
+
+  private void fireDeleted(Report report, String staffName) {
+    try {
+      Bukkit.getPluginManager().callEvent(new ReportDeletedEvent(report, staffName));
+    } catch (Throwable ignored) {
+    }
+  }
+
+  private void fireNoteAdded(Report report, com.reportdesk.core.ReportNote note) {
+    try {
+      Bukkit.getPluginManager().callEvent(new ReportNoteAddedEvent(report, note));
+    } catch (Throwable ignored) {
+    }
+  }
+
+  private void fireReplyAdded(Report report, com.reportdesk.core.ReportReply reply) {
+    try {
+      Bukkit.getPluginManager().callEvent(new ReportReplyAddedEvent(report, reply));
+    } catch (Throwable ignored) {
+    }
+  }
+
+  private void fireBulkClosed(
+      List<Report> closed,
+      Verdict verdict,
+      String staffName,
+      int closedCount,
+      int skippedCount,
+      int missingCount) {
+    try {
+      Bukkit.getPluginManager()
+          .callEvent(
+              new ReportBulkClosedEvent(
+                  closed, verdict, staffName, closedCount, skippedCount, missingCount));
+    } catch (Throwable ignored) {
+    }
+  }
+
+  /** Result of running the submit interceptor chain. */
+  private record InterceptorOutcome(boolean allowed, String effectiveDetail, String denyMessage) {}
+
+  /**
+   * Runs third-party submit interceptors with per-provider exception isolation. The first denial
+   * wins; annotations from allow decisions are appended in registration order.
+   */
+  private InterceptorOutcome runSubmitInterceptors(
+      Player reporter, String targetName, String category, String detail, String source) {
+    var registry = plugin.submitInterceptors();
+    if (registry == null || registry.size() == 0) {
+      return new InterceptorOutcome(true, detail, "");
+    }
+
+    SubmitInterceptor.Context context =
+        new SubmitInterceptor.Context(
+            reporter.getUniqueId(),
+            reporter.getName(),
+            targetName,
+            category,
+            detail == null ? "" : detail,
+            source == null ? "" : source);
+
+    StringBuilder effective = new StringBuilder(detail == null ? "" : detail);
+    StringBuilder deny = new StringBuilder();
+
+    registry.dispatch(
+        interceptor -> {
+          SubmitInterceptor.Decision decision;
+          try {
+            decision = interceptor.beforeSubmit(context);
+          } catch (Throwable throwable) {
+            return; // isolated: treat a throwing provider as "allow"
+          }
+          if (decision == null) {
+            return;
+          }
+          if (!decision.allow()) {
+            if (deny.length() == 0 && decision.denyMessage() != null && !decision.denyMessage().isBlank()) {
+              deny.append(decision.denyMessage());
+            }
+          } else if (decision.note() != null && !decision.note().isBlank()) {
+            if (effective.length() > 0) {
+              effective.append('\n');
+            }
+            effective.append(decision.note());
+          }
+        });
+
+    if (deny.length() > 0) {
+      return new InterceptorOutcome(false, effective.toString(), deny.toString());
+    }
+    return new InterceptorOutcome(true, effective.toString(), "");
   }
 
   /**

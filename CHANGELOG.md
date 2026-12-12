@@ -11,6 +11,36 @@
 
 ### 1.0.0 更新一览（2026-11-21，持续更新中）
 
+### 新增：面向其它插件的联动 API（2026-12-12）
+
+ReportDesk 1.0.0（未发布）新增了面向第三方插件作者的完整联动 API，涵盖统一入口、只读查询、写操作、生命周期事件与 SPI 扩展点。第三方现在可以通过 `ReportDeskAPIProvider.get()` 或 Bukkit `ServicesManager` 获取稳定的 `ReportDeskAPI` 契约，用只读查询接口安全地读取举报快照，用返回 `CompletableFuture` 的动作接口提交/受理举报（所有写入自动调度回主线程并复用既有服务层，携带稳定的 `ActionStatus` 结果码），并注册提交拦截、分类提供、证据补充、裁决建议、通知与处罚通道等扩展。本次同时补齐了重开、删除、备注、回复、批量结案与结案前（可取消）等事件，并修正了此前 README/SPI Javadoc 中引用了不存在入口的问题。所有新增 SPI 默认无副作用、异常隔离，不新增任何高频事件监听，`api-version` 保持 `'1.20'` 不变。
+
+ReportDesk 1.0.0 (unreleased) adds a complete integration API for third-party plugin authors, covering a unified entry point, read-only queries, write actions, lifecycle events and SPI extension points. Third parties can now obtain a stable `ReportDeskAPI` contract via `ReportDeskAPIProvider.get()` or Bukkit's `ServicesManager`, read report snapshots through thread-safe query interfaces, and file or manage reports through CompletableFuture-based actions that always dispatch to the main thread, reuse existing services and return stable `ActionStatus` codes. Submit interception, category providers, evidence enrichment, verdict advice, notification and punishment channels are all exposed as isolated, opt-in extension points. This release also adds reopen/delete/note/reply/bulk-close and cancellable pre-close events, and corrects README/SPI Javadoc snippets that referenced a non-existent entry point. All new SPIs are side-effect free by default with per-provider exception isolation, introduce no high-frequency listeners, and keep `api-version` at `'1.20'`.
+
+**新增**
+- `ReportDeskAPI` 稳定契约与 `ReportDeskAPIProvider.get()/getOrThrow()` 静态入口；插件实现该接口并通过 `ServicesManager` 注册为服务；保留并修正 `ReportDeskPlugin.reportDesk()` 兼容入口。
+- `ReportQueries`：findById/findByTarget/findByReporter/openReports/byStatus/filter/all/stats/categories，纯内存只读、任意线程安全、返回不可变快照。
+- `ReportActions`：submit/submitSystem/claim/close/reopen/addNote/addReply/release/delete/flush，统一返回 `CompletableFuture<ActionResult>`，主线程调用内联执行、其它线程自动调度回主线程。
+- `ActionStatus` 稳定结果码与 `ActionResult`（结果码 + 已本地化消息 + 原始文案键 + 占位符 + 结果举报）。
+- 6 个新事件：`ReportPreCloseEvent`（可取消）、`ReportReopenedEvent`、`ReportDeletedEvent`、`ReportNoteAddedEvent`、`ReportReplyAddedEvent`、`ReportBulkClosedEvent`。
+- 4 个新 SPI 及其注册表：`SubmitInterceptor`（提交前否决/追加说明）、`CategoryProvider`（代码注册分类）、`EvidenceProvider`（附加结构化事实）、`VerdictAdvisor`（仅建议、不自动处置）。
+- `GenericRegistry<T>` 通用注册表：按 id 去重、按注册顺序派发、单个实现抛异常隔离。
+
+**优化**
+- 通知/处罚两个已有注册表实现统一 `ExtensionRegistry<T>` 接口，直接经 `api.extensions()` 暴露；更新 README 与两个 SPI Javadoc 的接入示例，指向真正的入口。
+
+**安全**
+- 所有写动作强制在主线程执行并复用 `ReportService` 的校验、限流、审计与通知管线；第三方 `String actorName` 操作写入可追溯审计。
+- SPI 注册表对每个实现单独 try/catch，异常实现不会中断核心流程或其它实现；`VerdictAdvisor` 只读建议，杜绝自动处罚。
+- 联动 API 层不注册 `PlayerMoveEvent`/`BlockBreakEvent` 等高频事件。
+
+**测试**
+- 新增 `ActionApiTest`、`GenericRegistryTest`、`ReportDeskAPIProviderTest`、`ApiSurfaceGuardTest` 共 14 个用例，覆盖结果码映射、注册表去重/隔离、无服务器时的优雅降级，以及入口/服务注册/事件触发点的源码守卫。
+- `./gradlew test build` 全绿（456 项测试 0 失败）。
+
+**配置**
+- 未新增配置项；联动 API 复用既有限流、参数校验与审计开关，不引入新的业务阈值。
+
 ### 修复：Web 控制台保存配置后被强制登出、临时密码被轮换（2026-12-12）
 
 ReportDesk 1.0.0（未发布）修复了浏览器控制台在配置重载后立即掉线的问题。此前在面板中点击「保存配置」会调用 `/api/config/reload`，插件随即重建 Web 监听服务器：旧的 `WebApiServer.stop()` 无条件调用 `auth.invalidateAll()` 清空全部登录会话，而 `start()` 又通过 `ensureBootstrapAccount()` 重新生成随机管理员密码并再次向控制台打印横幅。结果是用户刚用控制台临时密码登录，几十秒后就因会话失效被前端 `forceLogout()` 登出，控制台同时出现一个全新的密码、磁盘上的凭据文件被覆盖，必须重新登录才能继续操作。本次让配置重载复用同一个 `WebAuth` 实例：`WebAuth.syncAccounts()` 在不触碰在线会话的前提下套用新配置账号，临时密码只在首次生成、重载时原样复用；`WebApiServer.stop()` 不再清空会话，真正的会话撤销只在插件关闭时执行一次。凭据文件与新密码横幅只在首次生成时输出，避免已发出的密码突然失效。从临时账号切换到固定账号时，旧的全权会话会被主动撤销，防止权限残留。

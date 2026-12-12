@@ -32,7 +32,7 @@ import java.util.logging.Logger;
  * throwing channel is logged and skipped without affecting other channels or the caller
  * (AGENTS.md: a misbehaving extension must never break the core path).
  */
-public final class NotificationChannelRegistry {
+public final class NotificationChannelRegistry implements ExtensionRegistry<NotificationChannel> {
 
   private final CopyOnWriteArrayList<NotificationChannel> channels = new CopyOnWriteArrayList<>();
 
@@ -73,6 +73,26 @@ public final class NotificationChannelRegistry {
   public int size() {
 
     return channels.size();
+  }
+
+  /** Immutable snapshot in registration order; part of the public API surface. */
+  public java.util.List<NotificationChannel> all() {
+
+    return java.util.List.copyOf(channels);
+  }
+
+  /** Isolated dispatch over all channels; part of the public API surface. */
+  public void dispatch(java.util.function.Consumer<NotificationChannel> operation) {
+
+    for (NotificationChannel channel : channels) {
+
+      safeRun(
+          channel,
+          () -> {
+            operation.accept(channel);
+            return null;
+          });
+    }
   }
 
   public void dispatchCreated(Report report, Map<String, String> placeholders) {

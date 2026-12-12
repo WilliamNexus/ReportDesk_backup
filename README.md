@@ -104,18 +104,114 @@ ReportDesk 是一个面向 Minecraft 服务器的玩家举报工作台：完整�
 | `reportdesk.bypass.limits` | 绕过冷却与上限 | false |
 | `reportdesk.bypass.evidence` | 不被增强层采集 | false |
 
-## API 事件与生态集成
+## 插件联动 API（面向其他插件作者）
 
-ReportDesk 把举报生命周期以 Bukkit 事件广播出来，供其它插件消费。所有事件都在**主线程同步**触发：监听器必须线程安全、不得阻塞；需要落盘或数据库 IO 时由监听器自己调度到异步线程。
+其它插件可以用三种方式接入，从「只观察」到「深度联动」按需选择：
+
+1. **Java API** —— 查询举报、执行管理动作、注册扩展点；
+2. **Bukkit 事件** —— 订阅举报生命周期；
+3. **SPI 注册** —— 把你的实现挂进提交、通知、处罚、分类、证据、裁决建议等流程。
+
+### 依赖与入口
+
+在你的 `build.gradle.kts` 中用 `compileOnly` 依赖 ReportDesk 主 jar（版本按实际填写）：
+
+```kotlin
+dependencies {
+    compileOnly(files("../ReportDesk/ReportDesk-1.0.0.jar"))
+}
+```
+
+在 `plugin.yml` / `paper-plugin.yml` 里声明 `depend: [ReportDesk]`（硬依赖）或 `softdepend`（软依赖）。运行时由服务端提供类，不要把 jar 打进你的产物。
+
+统一入口（ReportDesk 未安装/未启用时返回空，绝不会抛异常）：
+
+```java
+import com.reportdesk.api.ReportDeskAPI;
+import com.reportdesk.api.ReportDeskAPIProvider;
+
+ReportDeskAPI api = ReportDeskAPIProvider.get().orElse(null);
+if (api == null) return;                 // ReportDesk 不在
+if (!api.isReady()) return;              // 举报索引尚未加载完成
+```
+
+也可通过 Bukkit 服务定位：`getServer().getServicesManager().getRegistration(ReportDeskAPI.class)`。`api.apiVersion()` 返回契约版本（`1.0`），便于按能力分支。旧入口 `ReportDeskPlugin.reportDesk()` 仍然可用，但新代码推荐上面的 Provider。
+
+### 只读查询（任意线程安全，纯内存零 IO）
+
+```java
+var q = api.queries();
+int open = q.openReports().size();
+q.findById(42L).ifPresent(r -> logger.info(r.targetName()));
+List<Report> mine = q.findByReporter(playerUUID);
+ReportStats stats = q.stats();
+```
+
+可用方法：`findById`、`findByTarget`、`findByReporter`、`openReports`、`byStatus`、`filter(ReportFilter)`、`all`、`stats`、`categories`。返回的集合均为不可变快照。
+
+### 写操作（任意线程可调用，自动调度回主线程）
+
+所有动作返回 `CompletableFuture<ActionResult>`；在主线程调用时立即同步完成，其它线程则调度到主线程执行。结果携带稳定的 `ActionStatus` 结果码与已本地化的消息。
+
+```java
+api.actions().submit(player, "Notch", "grief", "broke my base")
+   .thenAccept(result -> {
+       if (result.success()) player.sendMessage("举报已提交 #" + result.reportId());
+       else player.sendMessage(result.message());   // 如"冷却中，请 30 秒后再试"
+   });
+
+api.actions().addNote(42L, "MyPlugin", "已在 A 服务器核实")
+   .thenAccept(result -> { if (!result.success()) warn(result.status()); });
+```
+
+可用动作：`submit`、`submitSystem`、`claim`、`close`、`reopen`、`addNote`、`addReply`、`release`、`delete`、`flush`。`String actorName` 重载用于非玩家操作者（控制台/Web/其它插件），会写进审计日志。
+
+稳定结果码（`ActionStatus`）：`SUCCESS`、`NOT_READY`、`INVALID_INPUT`、`INVALID_TARGET`、`INVALID_CATEGORY`、`CATEGORY_DISABLED`、`SELF_REPORT`、`TARGET_OFFLINE`、`DETAIL_PROBLEM`、`RATE_LIMITED`、`DUPLICATE`、`NOT_FOUND`、`CONFLICT`、`DISABLED`、`CANCELLED`、`ERROR`。
+
+### 事件（主线程同步触发，监听器不得阻塞）
 
 | 事件 | 时机 | 可取消 |
 |------|------|--------|
 | `ReportPreSubmitEvent` | 玩家提交前（系统/自动检测不触发） | 是（取消即拒绝本次提交） |
 | `ReportSubmittedEvent` | 创建并持久化之后 | 否 |
-| `ReportStatusChangedEvent` | 任意状态迁移（认领/结案/重开/释放）之后 | 否 |
+| `ReportPreCloseEvent` | 结案落库之前 | 是（取消即阻止本次结案） |
+| `ReportStatusChangedEvent` | 任意状态迁移之后 | 否 |
 | `ReportClaimedEvent` | 管理员认领（或指派）之后 | 否 |
 | `ReportClosedEvent` | 管理员结案之后 | 否 |
-| `ReportEvidenceCapturedEvent` | 证据层为某条举报采集快照之后（仅当证据层开启） | 否 |
+| `ReportReopenedEvent` | 重开已结案举报之后 | 否 |
+| `ReportDeletedEvent` | 举报及其证据被删除之后 | 否 |
+| `ReportNoteAddedEvent` | 管理备注添加之后 | 否 |
+| `ReportReplyAddedEvent` | 对话回复添加之后 | 否 |
+| `ReportBulkClosedEvent` | 批量结案完成之后 | 否 |
+| `ReportEvidenceCapturedEvent` | 证据层采集快照之后（仅证据层开启） | 否 |
+
+监听器必须线程安全、不得阻塞；需要落盘或数据库 IO 时由监听器自己调度到异步线程。
+
+### SPI 扩展点
+
+通过 `api.extensions()` 的注册表注册；注册表按 `id()` 去重，单个实现抛异常会被隔离，不影响其它实现或核心流程。建议在 `onEnable` 注册、`onDisable` 注销。
+
+| SPI | 作用 | 默认行为 |
+|-----|------|----------|
+| `NotificationChannel` | 自定义通知渠道（Discord/QQ/邮件） | 需主动注册 |
+| `PunishmentChannel` | 结案后联动处罚 | 需主动注册，受 `punishments.enabled` 控制 |
+| `SubmitInterceptor` | 提交前拦截/否决/追加说明 | 放行（no-op） |
+| `CategoryProvider` | 用代码注册举报分类（与 config 合并，同 id 以 config 为准） | 无额外分类 |
+| `EvidenceProvider` | 为新建举报附加结构化事实（写入管理备注） | 无附加 |
+| `VerdictAdvisor` | 提供裁决建议（仅建议，绝不自动处置） | 无建议 |
+
+注册示例：
+
+```java
+api.extensions().submitInterceptors().register(new SubmitInterceptor() {
+    public String id() { return "my-guard"; }
+    public Decision beforeSubmit(Context ctx) {
+        return isBlocked(ctx.reporterId()) ? Decision.deny("你暂时不能举报") : Decision.allow("");
+    }
+});
+```
+
+`VerdictAdvisor` 的建议可经 `api.extensions().verdictAdvisors().all()` 读取，由你的插件自行展示或处理；ReportDesk 不会自动采纳或执行任何建议。
 
 ### 结案联动处罚（LuckPerms 示例）
 
@@ -130,15 +226,10 @@ public class ReportDeskHook implements Listener {
     Report report = event.getReport();
 
     if (event.getVerdict() == Verdict.RESOLVED) {
-
-      // 判定成立：临时封禁目标 7 天（需 LuckPerms 等权限插件在场）
       Bukkit.getScheduler().runTaskAsynchronously(plugin, () ->
           Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
               "lp user " + report.targetName() + " temp parent 7d punisher"));
-
     } else if (event.getVerdict() == Verdict.REJECTED) {
-
-      // 判定不成立：解除之前挂的"疑似违规"标记
       Bukkit.getScheduler().runTaskAsynchronously(plugin, () ->
           Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
               "lp user " + report.targetName() + " remove parent suspect"));
@@ -152,7 +243,7 @@ public class ReportDeskHook implements Listener {
 - 事件已携带**结案后**的 `Report`（含目标名、裁决、结案管理员），无需再查库。
 - 处罚命令走**异步**线程池，避免卡主线程（AGENTS 红线：主线程零 IO）。
 - 需要 `reportdesk` 与 LuckPerms（或等效权限插件）同时在线；没有权限插件时上述命令静默失败，不影响 ReportDesk 本身。
-- 更稳妥的做法：把 `ReportClosedEvent` 桥接到 ReportDesk 的**处罚通道 SPI**（`PunishmentChannel`），由统一开关 `punishments.enabled` 控制，避免处罚逻辑散落。
+- 更稳妥的做法：使用 `PunishmentChannel` SPI，由统一开关 `punishments.enabled` 控制，避免处罚逻辑散落在各处监听器。
 
 ## 安装
 

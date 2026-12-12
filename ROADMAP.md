@@ -203,7 +203,7 @@
 - `ReportsCommand`（现 1852 行、30+ 子命令）拆成每子命令一个 handler 的策略类；
 - 抽 `StorageTxn` 统一 WAL 追加与备份，`FileStorage` 瘦身；
 - `GuiService`（现 5010 行）按"玩家流程 / 管理流程 / 配置流程"拆三个文件——当前最重的一项；
-- `ReportSubmissionService` 的 `SubmitReason` 增加结构化错误码（稳定 ID），方便外部系统对接。
+- `ReportSubmissionService` 的 `SubmitReason` 增加结构化错误码（稳定 ID），方便外部系统对接 —— ✅ 已完成（`com.reportdesk.api.ActionStatus` 提供跨版本稳定的结果码，`ActionResult.from(SubmitReason)` 完成映射；对外经 `ReportActions` 暴露，配合 `ReportQueries`、6 个新事件与 4 个新 SPI 构成完整联动 API，见 CHANGELOG「面向其它插件的联动 API」）。
 
 ---
 

@@ -19,6 +19,12 @@
 
 package com.reportdesk;
 
+import com.reportdesk.api.CategoryProvider;
+import com.reportdesk.api.EvidenceProvider;
+import com.reportdesk.api.ReportDeskAPI;
+import com.reportdesk.api.SubmitInterceptor;
+import com.reportdesk.api.VerdictAdvisor;
+import com.reportdesk.api.impl.ReportDeskApiImpl;
 import com.reportdesk.command.ReportCommand;
 import com.reportdesk.command.ReportsCommand;
 import com.reportdesk.config.BukkitConfigSource;
@@ -90,7 +96,7 @@ import org.bukkit.scheduler.BukkitTask;
  * optional evidence layer (block-break, movement, chat capture) is registered only when its own
  * switch is enabled in config.yml.
  */
-public final class ReportDeskPlugin extends JavaPlugin {
+public final class ReportDeskPlugin extends JavaPlugin implements ReportDeskAPI {
 
   private volatile PluginConfig config;
 
@@ -149,6 +155,18 @@ public final class ReportDeskPlugin extends JavaPlugin {
   private com.reportdesk.service.BedrockFormService bedrockForm;
 
   private volatile WebApiServer webApiServer;
+
+  // Public integration API. Created in onEnable, registered with ServicesManager so other
+  // plugins can discover it without a compile-time dependency on this implementation class.
+  private volatile ReportDeskApiImpl api;
+
+  private com.reportdesk.service.GenericRegistry<SubmitInterceptor> submitInterceptors;
+
+  private com.reportdesk.service.GenericRegistry<CategoryProvider> categoryProviders;
+
+  private com.reportdesk.service.GenericRegistry<EvidenceProvider> evidenceProviders;
+
+  private com.reportdesk.service.GenericRegistry<VerdictAdvisor> verdictAdvisors;
 
   /** Shared across listener rebuilds so a config reload cannot log out browser sessions. */
   private volatile com.reportdesk.web.WebAuth webAuth;
@@ -231,6 +249,8 @@ public final class ReportDeskPlugin extends JavaPlugin {
         new com.reportdesk.service.PunishmentChannelRegistry(
             java.util.logging.Logger.getLogger("ReportDesk"));
 
+    initializeApi();
+
     punishment = new PunishmentService(this);
 
     postProcess = new PostProcessService(this);
@@ -311,6 +331,12 @@ public final class ReportDeskPlugin extends JavaPlugin {
   @Override
   public void onDisable() {
 
+    try {
+      getServer().getServicesManager().unregister(ReportDeskAPI.class, this);
+    } catch (Throwable ignored) {
+      // Server tearing down; nothing to unregister.
+    }
+
     if (webApiServer != null) {
 
       webApiServer.stop();
@@ -384,6 +410,29 @@ public final class ReportDeskPlugin extends JavaPlugin {
   // Lifecycle helpers
 
   // ---------------------------------------------------------------------
+
+  /** Builds the public API object, its extension registries and the Bukkit service registration. */
+  private void initializeApi() {
+    java.util.logging.Logger apiLogger = java.util.logging.Logger.getLogger("ReportDesk");
+    this.submitInterceptors =
+        new com.reportdesk.service.GenericRegistry<>(
+            SubmitInterceptor::id, apiLogger, "submit-interceptor");
+    this.categoryProviders =
+        new com.reportdesk.service.GenericRegistry<>(
+            CategoryProvider::id, apiLogger, "category-provider");
+    this.evidenceProviders =
+        new com.reportdesk.service.GenericRegistry<>(
+            EvidenceProvider::id, apiLogger, "evidence-provider");
+    this.verdictAdvisors =
+        new com.reportdesk.service.GenericRegistry<>(
+            VerdictAdvisor::id, apiLogger, "verdict-advisor");
+
+    this.api = new ReportDeskApiImpl(this);
+
+    getServer()
+        .getServicesManager()
+        .register(ReportDeskAPI.class, api, this, org.bukkit.plugin.ServicePriority.Normal);
+  }
 
   private void saveDefaultResources() {
 
@@ -1390,6 +1439,69 @@ public final class ReportDeskPlugin extends JavaPlugin {
   public com.reportdesk.service.BedrockFormService bedrockForm() {
 
     return bedrockForm;
+  }
+
+  /**
+   * Static entry point kept for compatibility with the documented integration snippets. Returns
+   * the enabled plugin instance, or {@code null} when ReportDesk is not loaded.
+   *
+   * <p>New integrations should prefer {@link com.reportdesk.api.ReportDeskAPIProvider#get()}, which
+   * resolves through Bukkit's ServicesManager and never throws when ReportDesk is absent.
+   */
+  public static ReportDeskPlugin reportDesk() {
+    try {
+      return getPlugin(ReportDeskPlugin.class);
+    } catch (Throwable ignored) {
+      return null;
+    }
+  }
+
+  /** The stable public API. Available once {@link #onEnable()} created it. */
+  public ReportDeskAPI api() {
+    return api;
+  }
+
+  // ReportDeskAPI implementation - delegates to the impl so this class is itself a discoverable
+  // service instance.
+  @Override
+  public String apiVersion() {
+    return api == null ? ReportDeskAPI.API_VERSION : api.apiVersion();
+  }
+
+  @Override
+  public boolean isReady() {
+    return api != null && api.isReady();
+  }
+
+  @Override
+  public com.reportdesk.api.ReportQueries queries() {
+    return api == null ? null : api.queries();
+  }
+
+  @Override
+  public com.reportdesk.api.ReportActions actions() {
+    return api == null ? null : api.actions();
+  }
+
+  @Override
+  public com.reportdesk.api.ExtensionRegistries extensions() {
+    return api == null ? null : api.extensions();
+  }
+
+  public com.reportdesk.service.GenericRegistry<SubmitInterceptor> submitInterceptors() {
+    return submitInterceptors;
+  }
+
+  public com.reportdesk.service.GenericRegistry<CategoryProvider> categoryProviders() {
+    return categoryProviders;
+  }
+
+  public com.reportdesk.service.GenericRegistry<EvidenceProvider> evidenceProviders() {
+    return evidenceProviders;
+  }
+
+  public com.reportdesk.service.GenericRegistry<VerdictAdvisor> verdictAdvisors() {
+    return verdictAdvisors;
   }
 
   public CategoryRegistry categories() {
