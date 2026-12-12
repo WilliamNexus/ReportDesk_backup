@@ -68,6 +68,8 @@ class PlayerLanguageResolverTest {
     assertEquals("zh_TW", PlayerLanguageResolver.mapToSupportedLanguage("zh-TW"));
 
     assertEquals("zh_TW", PlayerLanguageResolver.mapToSupportedLanguage("zh_TW"));
+    assertEquals("zh_TW", PlayerLanguageResolver.mapToSupportedLanguage("zh-Hant"));
+    assertEquals("zh_TW", PlayerLanguageResolver.mapToSupportedLanguage("zh-Hant-TW"));
 
     assertEquals("zh_TW", PlayerLanguageResolver.mapToSupportedLanguage("zh-HK"));
 

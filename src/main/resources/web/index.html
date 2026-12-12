@@ -1349,6 +1349,12 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
   .verdict-list{grid-template-columns:1fr;}
 }
 
+/* ---------- 语言选择器 ---------- */
+.i18n-row{display:flex;align-items:center;gap:10px;justify-content:center;margin:14px 0 0}
+.i18n-label{font-size:12px;color:var(--text-3)}
+.i18n-select,.top-lang{appearance:none;background:var(--surface-2);color:var(--text-2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer;outline:none;max-width:160px}
+.i18n-select:hover,.top-lang:hover{border-color:var(--line-2);color:var(--text)}
+.lang-wrap{display:flex;align-items:center}
 </style>
 </head>
 <body>
@@ -1385,6 +1391,7 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
         登 录
       </button>
     </form>
+    <div class="i18n-row"><label class="i18n-label" for="loginLang">Language</label><select class="i18n-select" id="loginLang"></select></div>
     <div class="login-hint">
       账号在服务器 config.yml 的 <b>web-api.accounts</b> 中配置；未配置时首次启动会在控制台打印临时密码。
     </div>
@@ -1492,6 +1499,7 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
         </div>
       </div>
 
+      <div class="lang-wrap"><select class="top-lang" id="topLang" aria-label="Language"></select></div>
       <button class="icon-btn" id="themeBtn" aria-label="切换主题">
         <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       </button>
@@ -2026,6 +2034,178 @@ body[data-theme="light"] .risk-row:hover{background:var(--hover);}
 <div class="toast-stack" id="toastStack"></div>
 
 <script>
+
+/* ---------------- 多语言运行时 / i18n runtime ---------------- */
+/* Source keys are the Simplified Chinese strings bundled in the web section of each lang file. The dictionary is
+   fetched from /api/i18n/{code} before the first paint of translated content. Translating at the
+   DOM level keeps the single-file console free of a build step and covers dynamically rendered
+   markup without touching hundreds of call sites. */
+const I18N = {
+  lang: 'zh_CN',
+  dict: {},
+  languages: [],
+  defaultLang: 'zh_CN',
+  keys: [],
+  textRecords: [],
+  attrRecords: [],
+  observer: null,
+};
+
+function tr(text) {
+  if (text === null || text === undefined) return text;
+  const key = String(text);
+  const value = I18N.dict[key];
+  return value === undefined ? key : value;
+}
+
+function translateMixed(text) {
+  let out = String(text);
+  for (const key of I18N.keys) {
+    if (out.indexOf(key) >= 0) out = out.split(key).join(I18N.dict[key]);
+  }
+  return out;
+}
+
+function translateTextNode(node) {
+  if (!node.nodeValue || !/[\u4e00-\u9fff]/.test(node.nodeValue)) return;
+  let original = I18N.textRecords.find(r => r.node === node);
+  if (!original) {
+    original = { node: node, text: node.nodeValue };
+    I18N.textRecords.push(original);
+  }
+  const translated = translateMixed(original.text);
+  if (translated !== node.nodeValue) node.nodeValue = translated;
+}
+
+function translateAttributes(el) {
+  for (const attr of ['placeholder', 'title', 'aria-label', 'alt']) {
+    if (!el.hasAttribute || !el.hasAttribute(attr)) continue;
+    let record = I18N.attrRecords.find(r => r.node === el && r.attr === attr);
+    if (!record) {
+      record = { node: el, attr: attr, text: el.getAttribute(attr) };
+      I18N.attrRecords.push(record);
+    }
+    const translated = tr(record.text);
+    if (translated !== el.getAttribute(attr)) el.setAttribute(attr, translated);
+  }
+}
+
+function walkI18n(root) {
+  if (!root) return;
+  if (root.nodeType === 3) {
+    translateTextNode(root);
+    return;
+  }
+  if (root.nodeType === 1) translateAttributes(root);
+  if (!document.createTreeWalker) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let node = walker.nextNode();
+  while (node) {
+    if (node.nodeType === 3) translateTextNode(node);
+    else translateAttributes(node);
+    node = walker.nextNode();
+  }
+}
+
+function applyLanguage(lang) {
+  if (!I18N.dict || !Object.keys(I18N.dict).length) return;
+  // Restore source text first, then re-translate with the new dictionary. This keeps switching
+  // languages idempotent even after many dynamic re-renders.
+  for (const record of I18N.textRecords) {
+    if (record.node.parentNode) record.node.nodeValue = record.text;
+  }
+  for (const record of I18N.attrRecords) {
+    if (record.node.setAttribute) record.node.setAttribute(record.attr, record.text);
+  }
+  I18N.textRecords = I18N.textRecords.filter(r => !!r.node.parentNode);
+  I18N.attrRecords = I18N.attrRecords.filter(r => !!r.node.parentNode);
+  walkI18n(document.documentElement);
+}
+
+function mapBrowserLanguage(tag) {
+  if (!tag) return '';
+  const parts = String(tag).trim().replace(/_/g, '-').toLowerCase().split('-');
+  const lang = parts[0];
+  const supported = new Set(I18N.languages.map(l => l.code));
+  if (lang === 'zh') {
+    const traditional = parts.slice(1).some(p => ['tw', 'hk', 'mo', 'hant'].includes(p));
+    const target = traditional ? 'zh_TW' : 'zh_CN';
+    return supported.has(target) ? target : '';
+  }
+  const byLanguage = {
+    en: 'en_US', pt: 'pt_BR', es: 'es_ES', ru: 'ru_RU', de: 'de_DE',
+    fr: 'fr_FR', tr: 'tr_TR', pl: 'pl_PL', ja: 'ja_JP', ko: 'ko_KR',
+  };
+  const target = byLanguage[lang] || '';
+  return supported.has(target) ? target : '';
+}
+
+async function loadDictionary(lang) {
+  const response = await fetch('/api/i18n/' + encodeURIComponent(lang));
+  if (!response.ok) throw new Error('i18n ' + response.status);
+  const payload = await response.json();
+  I18N.lang = payload.language || lang;
+  I18N.dict = payload.strings || {};
+  I18N.keys = Object.keys(I18N.dict).sort((a, b) => b.length - a.length);
+  localStorage.setItem('reportdesk.lang', I18N.lang);
+  document.documentElement.lang = I18N.lang.replace('_', '-');
+  applyLanguage(I18N.lang);
+  updateLanguageSelectors();
+}
+
+function updateLanguageSelectors() {
+  for (const id of ['loginLang', 'topLang']) {
+    const select = document.getElementById(id);
+    if (select) select.value = I18N.lang;
+  }
+}
+
+function fillLanguageSelectors() {
+  const options = I18N.languages
+    .map(l => '<option value="' + l.code + '">' + escapeHTML(l.label) + '</option>')
+    .join('');
+  for (const id of ['loginLang', 'topLang']) {
+    const select = document.getElementById(id);
+    if (select) select.innerHTML = options;
+  }
+  updateLanguageSelectors();
+}
+
+async function setLanguage(lang) {
+  if (!lang || lang === I18N.lang) return;
+  try {
+    await loadDictionary(lang);
+    if (typeof rerender === 'function' && authed) rerender();
+  } catch (_) { /* keep the previous language on failure */ }
+}
+
+async function initI18n() {
+  try {
+    const response = await fetch('/api/i18n/languages');
+    if (response.ok) {
+      const meta = await response.json();
+      I18N.languages = meta.languages || [];
+      I18N.defaultLang = meta.default || 'zh_CN';
+    }
+  } catch (_) { /* offline: keep source strings */ }
+  fillLanguageSelectors();
+  let lang = localStorage.getItem('reportdesk.lang');
+  const supported = new Set(I18N.languages.map(l => l.code));
+  if (!lang || !supported.has(lang)) lang = mapBrowserLanguage(navigator.language) || I18N.defaultLang;
+  try {
+    await loadDictionary(lang);
+  } catch (_) { /* keep source strings */ }
+  // Rendered markup changes constantly; observe additions instead of patching every render.
+  if (window.MutationObserver) {
+    I18N.observer = new MutationObserver(mutations => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) walkI18n(node);
+      }
+    });
+    I18N.observer.observe(document.body, { childList: true, subtree: true });
+  }
+}
+
 /* ============================================================
    ReportDesk 网页管理控制台
    功能面与插件一一对应：
@@ -3377,6 +3557,7 @@ function closeModals(){
 
 /* ---------------- 导出 ---------------- */
 function downloadCSV(rows, filename){
+  if (rows && rows.length && Array.isArray(rows[0]) && rows[0].every(c => typeof c === 'string')) rows[0] = rows[0].map(tr);
   const csv = rows.map(r => r.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\n');
   const blob = new Blob(['\uFEFF' + csv], { type:'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -3385,10 +3566,10 @@ function downloadCSV(rows, filename){
   URL.revokeObjectURL(url);
 }
 function exportReports(list, tag){
-  const header = ['编号','被举报玩家','举报人','分类','优先级','状态','受理人','提交时间','结案时间','裁决'];
+  const header = ['编号','被举报玩家','举报人','分类','优先级','状态','受理人','提交时间','结案时间','裁决'].map(tr);
   const rows = list.map(r => [r.id, r.target, r.reporter, catOf(r).name, PRIO[r.priority].label,
     STATUS[r.status].label, r.claimedBy || '', fmtTime(r.createdAt), r.closedAt ? fmtTime(r.closedAt) : '', VERDICT_LABEL[r.verdict] || '']);
-  downloadCSV([header, ...rows], `ReportDesk_举报_${tag}_${new Date().toISOString().slice(0,10)}.csv`);
+  downloadCSV([header, ...rows], `ReportDesk_${tr('举报')}_${tag}_${new Date().toISOString().slice(0,10)}.csv`);
   logAudit('export', 0, `导出 ${list.length} 条举报（${tag}）`);
   toast('success', `已导出 ${list.length} 条举报`);
 }
@@ -3632,7 +3813,7 @@ function bind(){
   });
   $('#playerExport').addEventListener('click', () => {
     const list = computePlayers();
-    downloadCSV([['玩家','在线','被举报','举报他人','未结','已成立','信誉分','最近活动'],
+    downloadCSV([['玩家','在线','被举报','举报他人','未结','已成立','信誉分','最近活动'].map(tr),
       ...list.map(p => [p.name, p.online ? '在线' : '离线', p.asTarget, p.asReporter, p.open, p.resolved, p.trust, p.last ? fmtTime(p.last) : ''])],
       `ReportDesk_玩家_${new Date().toISOString().slice(0,10)}.csv`);
     toast('success', `已导出 ${list.length} 名玩家`);
@@ -3807,7 +3988,7 @@ function bind(){
   });
   $('#analyticsExport').addEventListener('click', () => {
     const st = computeStats();
-    downloadCSV([['指标','数值'],['举报总数',st.total],['未结',st.open+st.claimed],['已结案',st.closed],
+    downloadCSV([['指标','数值'].map(tr),['举报总数',st.total].map(tr),['未结',st.open+st.claimed].map(tr),['已结案',st.closed].map(tr),
       ['超时',st.overdue],['平均处理分钟',Math.round(st.avg/60000)]],
       `ReportDesk_报表_${new Date().toISOString().slice(0,10)}.csv`);
     toast('success', '报表已导出');
@@ -3837,6 +4018,10 @@ function bind(){
   });
 
   /* 登录 / 账户 */
+  const loginLang = document.getElementById('loginLang');
+  if (loginLang) loginLang.addEventListener('change', e => setLanguage(e.target.value));
+  const topLang = document.getElementById('topLang');
+  if (topLang) topLang.addEventListener('change', e => setLanguage(e.target.value));
   $('#loginForm').addEventListener('submit', doLogin);
   $('#loginEye').addEventListener('click', () => {
     const ip = $('#loginPass');
@@ -3888,6 +4073,7 @@ function handleDetailAction(act){
 
 /* ---------------- 初始化 ---------------- */
 async function init(){
+  await initI18n();
   applyTheme();
   bind();
   probeTurnstile();

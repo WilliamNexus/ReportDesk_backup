@@ -95,13 +95,21 @@ public final class PlayerLanguageResolver {
 
     String language = parts[0].toLowerCase(Locale.ROOT);
 
-    if (language.equals("zh") && parts.length >= 2) {
+    if (language.equals("zh")) {
 
-      String region = parts[1].toUpperCase(Locale.ROOT);
+      // BCP47 script tags such as zh-Hant-TW put the script before the region, so scanning only
+      // the second subtag would mis-route traditional Chinese to zh_CN. Check every subtag.
+      for (int index = 1; index < parts.length; index++) {
 
-      if (region.equals("TW") || region.equals("HK") || region.equals("MO")) {
+        String subtag = parts[index].toUpperCase(Locale.ROOT);
 
-        return "zh_TW";
+        if (subtag.equals("TW")
+            || subtag.equals("HK")
+            || subtag.equals("MO")
+            || subtag.equals("HANT")) {
+
+          return "zh_TW";
+        }
       }
 
       return "zh_CN";

@@ -11,6 +11,34 @@
 
 ### 1.3.0 更新一览（2026-11-21，持续更新中）
 
+### 网页管理后台 12 语言适配（功能，2026-12-12）
+
+ReportDesk 1.3.0（未发布）为内置网页管理后台新增与插件完全一致的 12 语言适配，语言集合与游戏内语言包一一对应：简体中文、英文、繁体中文、葡萄牙语（巴西）、西班牙语、俄语、德语、法语、土耳其语、波兰语、日语、韩语。后台登录页与顶栏均提供语言选择器，选择即时生效并在刷新后保留；未手动选择时按「浏览器语言 → 服务器默认语言 → 简体中文」顺序探测。翻译以运行时字典方式注入，覆盖静态文案、动态渲染文案、提示消息、CSV 表头与文件名，分类名称也随所选语言切换。新增两个免鉴权只读端点仅暴露内置翻译字典，语言码走白名单校验，阻断路径穿越。同时修正了客户端 `zh-Hant-*` 标签被误判为简体中文的问题。
+
+ReportDesk 1.3.0 (unreleased) brings full 12-language support to the built-in web admin console, matching the plugin's bundled language set exactly: Simplified Chinese, English, Traditional Chinese, Brazilian Portuguese, Spanish, Russian, German, French, Turkish, Polish, Japanese and Korean. A language selector is available on both the login screen and the top bar; changes apply immediately and persist across reloads, with detection falling back from browser locale to the server default and finally to Simplified Chinese. Translations are injected through a runtime dictionary covering static and dynamically rendered text, toast messages, CSV headers and filenames, with category names following the selected language. Two new read-only unauthenticated endpoints expose only the bundled translation dictionaries and reject language codes outside a strict whitelist, preventing path traversal. The client locale mapping also fixes `zh-Hant-*` tags previously resolved to Simplified Chinese.
+
+**新增**
+- `WebI18n`：启动时一次性从 12 份内置语言文件的 `web` 段载入 438 条文案到不可变内存字典，请求线程零文件 IO。
+- `GET /api/i18n/languages`（免鉴权）返回可选语言列表与服务器默认语言；`GET /api/i18n/{code}`（免鉴权）返回对应语言字典。
+- 12 份 `lang/*.yml` 新增 `web` 段，各 438 条文案；简体中文段作为字典源键，其余 11 种语言提供对应译文。
+- 登录页与顶栏各新增语言选择器，选择写入 `localStorage`，语言切换即时重渲染当前视图。
+- `/api/bootstrap` 的分类对象新增 `names` 字段，提供 12 种语言的分类名，浏览器按所选语言渲染。
+- `ReportDeskPlugin#categoryDisplay(id, language)`：复用预热的内存语言缓存，按指定语言返回分类名，缺失时回退当前语言。
+- `WebPanelI18nTest`、`WebI18nTest`：守护字典完整性、语言集合一致性、面板 i18n 接线与非法语言码回退。
+
+**优化**
+- 面板翻译在 DOM 层统一注入，静态文案、动态渲染、提示消息、CSV 表头与文件名全覆盖，无需为每条文案改动调用点。
+- `MutationObserver` 监听动态节点，保证异步渲染内容同样被翻译；语言切换先把节点还原为源文案再重新翻译，避免多次切换后叠加。
+
+**修复**
+- `PlayerLanguageResolver#mapToSupportedLanguage`：`zh-Hant`、`zh-Hant-TW` 等带文字子标签的繁体中文标签此前被判为 `zh_CN`，现扫描全部子标签正确解析为 `zh_TW`。
+
+**安全**
+- i18n 端点仅返回内置翻译字符串，语言码经白名单过滤；含 `/`、`\`、`..` 的路径返回 400，不触碰文件系统。
+
+**测试**
+- `./gradlew test build` 全绿；新增语言适配与字典守护测试全部通过。
+
 ### 修复 Web 页面缺失占位页被永久缓存的问题（Bug 修复，2026-12-05）
 
 ReportDesk 1.0.0（未发布）修复了网页控制台的一个隐蔽缺陷：`WebApiServer#serveIndex` 的懒加载会把「加载结果」永久缓存进 `indexBytes`。若插件启动早期 `getResource("/web/index.html")` 返回 null（例如 jar 尚未就位或热替换），占位页就会被固化，此后即使 jar 里已包含 web 页面，访问 `http://localhost:8888/` 也永远显示 "Web UI missing"，只能重启服务器才能恢复。现在只有真正读到的页面（非空）才会被缓存；加载失败时返回 null 不缓存，下次请求会重新读取资源实现自愈，并把 "not bundled" 告警节流为每分钟一条，避免刷屏。

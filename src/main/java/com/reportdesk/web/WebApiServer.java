@@ -98,6 +98,9 @@ public final class WebApiServer {
 
   private final WebSseHub sse;
 
+  /** Immutable console dictionaries, loaded once at start-up from the bundled language files. */
+  private final WebI18n i18n = WebI18n.bundled();
+
   private final Gson gson = new Gson();
 
   private final ExecutorService workers;
@@ -313,6 +316,23 @@ public final class WebApiServer {
 
       if ("/api/health".equals(path) && "GET".equals(method)) {
         sendJson(exchange, 200, Map.of("ok", true, "version", plugin.getDescription().getVersion()));
+        return;
+      }
+
+      // The language selector must work on the login screen, before a session exists. Both
+      // endpoints only expose bundled translation strings and reject codes outside the whitelist.
+      if ("/api/i18n/languages".equals(path) && "GET".equals(method)) {
+        sendJson(exchange, 200, i18n.languagePayload(plugin.config().language()));
+        return;
+      }
+
+      if (path.startsWith("/api/i18n/") && "GET".equals(method)) {
+        String code = path.substring("/api/i18n/".length());
+        if (code.isEmpty() || code.contains("/") || code.contains("\\") || code.contains("..")) {
+          sendJson(exchange, 400, Map.of("error", "invalid_language"));
+          return;
+        }
+        sendJson(exchange, 200, i18n.dictionaryPayload(code));
         return;
       }
 
@@ -770,6 +790,11 @@ public final class WebApiServer {
       Map<String, Object> item = new LinkedHashMap<>();
       item.put("id", category.id());
       item.put("name", plugin.categoryDisplay(category.id()));
+      Map<String, String> names = new LinkedHashMap<>();
+      for (WebI18n.Language language : i18n.languages()) {
+        names.put(language.code(), plugin.categoryDisplay(category.id(), language.code()));
+      }
+      item.put("names", names);
       item.put("icon", category.icon());
       item.put("severity", WebDto.priority(category.severity()));
       categories.add(item);

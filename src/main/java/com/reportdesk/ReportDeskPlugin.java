@@ -1199,6 +1199,31 @@ public final class ReportDeskPlugin extends JavaPlugin {
   }
 
   /**
+   * Category display name in one of the bundled languages. Reads only the pre-warmed in-memory
+   * language cache and falls back to the current language when that cache entry is not ready, so
+   * it is safe to call from an HTTP worker thread. Used by the browser console to render category
+   * names in the operator's selected language.
+   */
+  public String categoryDisplay(String id, String language) {
+    if (language == null || language.isBlank() || language.equals(config().language())) {
+      return categoryDisplay(id);
+    }
+    Messages selected = languageCache.get(language);
+    if (selected == null) {
+      return categoryDisplay(id);
+    }
+    String localized = id == null ? null : selected.categoryName(id);
+    if (localized != null) {
+      return localized;
+    }
+    return config()
+        .category(id)
+        .map(category -> Messages.stripColors(selected.render(category.display(), Map.of())))
+        .filter(value -> !value.isBlank())
+        .orElseGet(() -> categoryDisplay(id));
+  }
+
+  /**
    * Appends an audit entry asynchronously. Never performs file IO on the
    *
    * <p>calling thread.
