@@ -191,7 +191,7 @@
 - 内容：
   - 新增 `post-process` 配置段：`enabled`（默认 `false`，可热切换总开关）、`punishment-commands`（对 `%player%` 的处罚模板）、`reward-commands`（对 `%reporter%` 的奖励模板）、`max-per-command`（单条长度上限，默认 200，非法值钳制到 [1,2000]）。命令占位符与 `PunishmentService` 一致并额外支持 `%reporter%`。
   - 新增 `PostProcessService`（`enabled()/hasAny()/commands(Role)/execute(Role, Report, Verdict, Player)`）：执行主线程分发（离主线程则调度回主线程，与 `PunishmentService` 同口径），每条命令替换占位符后 `dispatchCommand` 并发异步审计（`POST_PROCESS_PUNISH` / `POST_PROCESS_REWARD`）；空列表或 null 举报直接返回 0。
-  - GUI：`ReportDeskHolder.Type.POST_PROCESS` + `GuiService#openPostProcess`（信息卡 + 处罚区 11–15 + 奖励区 20–24 + 一键全部 38/42 + 跳过 40 + 返回/关闭）与 `clickPostProcess`；`postProcessAvailable()` 单次布尔门控（增强层，AGENTS 第 5 条）；空区不渲染。
+  - GUI：`ReportDeskHolder.Type.POST_PROCESS` + `GuiService#openPostProcess`（信息卡 + 处罚区 11–15 + 奖励区 20–24 + 一键全部 38/42 + 跳过 40 + 返回/关闭）与 `clickPostProcess`；`postProcessAvailable()` 单次布尔门控（增强层默认关闭）；空区不渲染。
   - 触发：`clickVerdict` 在关单成功且裁决为 `RESOLVED` 且面板可用时改弹本面板，否则走原 `afterDetailAction`；非 RESOLVED 逐字节保持旧行为。
   - 21 个 GUI 文案键进全部 12 个 `lang/*.yml`；`post-process.enabled` 进 `ConfigKeys`（热切换布尔），补 12 语言 config-label/desc。
 - 验收：`./gradlew test build` 全绿（343 项，含 `PostProcessConfigTest` 5、`PostProcessServiceTest` 5、`GuiServicePostProcessTest` 4）；默认关闭时关单行为不变；一键执行写异步审计、主线程零存储 IO；面板走 `reportdesk.admin.close` + 300ms 管理限流。
